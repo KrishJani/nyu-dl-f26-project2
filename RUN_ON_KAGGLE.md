@@ -1,4 +1,32 @@
-# Running on Kaggle Notebooks (backup when the Burst queue is busy)
+# Running on Kaggle (backup when the Burst queue is busy)
+
+## Option A (preferred): from the terminal with the Kaggle CLI
+
+No UI clicks. Needs the Kaggle CLI logged in on this machine (`kaggle competitions files nyu-dl-f26-project-2`
+should list the CSVs). The CLI reads its token from `~/.kaggle/access_token` or `~/.kaggle/kaggle.json`; create one
+at kaggle.com → Settings → API → *Create New Token*. Kernels with internet need a phone-verified account.
+
+```bash
+bash scripts/kaggle/launch.sh prompt_screen               # or base_eval | starter_grpo
+bash scripts/kaggle/launch.sh grpo configs/grpo_v1.yaml   # optional 3rd arg: "--set ... --set name=..."
+bash scripts/kaggle/fetch.sh prompt-screen                # waits, downloads to results/kaggle/<key>/, prints summaries
+```
+
+`launch.sh`:
+- Refuses uncommitted changes.
+- Uploads `src/`, `starter/` (no CSVs), `scripts/`, `configs/` and `requirements.txt` as a new version of the
+  **private** dataset `<user>/dl-p2-code`, with the commit hash in the version notes.
+- Pushes a **private** script kernel `<user>/dl-p2-<key>` on a T4 (`--accelerator NvidiaTeslaT4`; set `ACCELERATOR=`
+  to change it) with internet on and the competition data attached.
+
+The kernel (`scripts/kaggle/runner.py`):
+- Checks that the code's commit is the one launched, so a stale dataset can't run.
+- Copies the code to `/kaggle/working/repo`, builds the pinned venv and runs `scripts/run_local.sh <experiment>`.
+  Results come out in the Burst format.
+- Removes the competition CSVs from its output, and always finishes so logs can be downloaded. The experiment's
+  exit code is in `RUN_INFO.json`, and `fetch.sh` exits non-zero if it failed.
+
+## Option B: the notebook in the web UI
 
 `notebooks/kaggle_runner.ipynb` runs one experiment on a single Kaggle GPU (T4 or P100, FP16) with the
 **same job scripts as on Burst** (`scripts/run_local.sh`), so `results/` has the same format. It writes one zip to

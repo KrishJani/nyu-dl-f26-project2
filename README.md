@@ -68,6 +68,8 @@ and A100 GPUs (BF16).
 When the Burst queue is busy, `notebooks/kaggle_runner.ipynb` runs the same experiments (`base_eval`,
 `starter_grpo`, `prompt_screen`, `grpo`) on one Kaggle T4/P100 in FP16. It uses `scripts/run_local.sh`, which runs
 the same job scripts without SLURM or Singularity, so results come out in the same format.
+From the terminal, `bash scripts/kaggle/launch.sh <experiment>` runs it on a Kaggle T4 through the Kaggle CLI (code
+uploaded as a private dataset, private kernel), and `bash scripts/kaggle/fetch.sh <key>` downloads the results.
 Instructions: **[RUN_ON_KAGGLE.md](RUN_ON_KAGGLE.md)**.
 
 ## Reproduce the official baseline and our analysis

@@ -22,7 +22,7 @@ run_step() {
   cat > "$out/job.json" <<JSON
 {"name": "$name", "kind": "$kind", "command": "$*", "exit_code": $rc,
  "wall_seconds": $((t1 - t0)), "gpu": "$(gpu_name)", "node": "$(hostname)",
- "slurm_job_id": "${SLURM_JOB_ID:-none}", "git_commit": "$(git rev-parse --short HEAD 2>/dev/null || echo none)",
+ "slurm_job_id": "${SLURM_JOB_ID:-none}", "git_commit": "$(git rev-parse --short HEAD 2>/dev/null || cat COMMIT 2>/dev/null || echo none)",
  "started": "$(date -d @$t0 -Iseconds 2>/dev/null || date -r $t0)"}
 JSON
   echo "=== [$name] exit=$rc wall=$((t1 - t0))s ==="

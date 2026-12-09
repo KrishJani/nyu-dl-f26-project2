@@ -133,8 +133,14 @@ unknown fields are rejected. `grpo_v1` uses q/k/v/o LoRA r=7 (946,176 params), 8
 - `train_log.csv` has per-step reward, `frac_reward_zero_std` (groups with no learning signal), lengths, clipping,
   loss and lr. `reward.svg` plots them.
 
-Evaluate a chosen snapshot with the same prompt and penalty it was trained with, e.g.
-`python src/eval.py --data data/validation.csv --adapter results/grpo_v1/adapters/step_00450 --prompt-version p1 --repetition-penalty 1.0 --out-dir results/grpo_v1_val`.
+**One SLURM job per experiment.** Job 20 trains, then evaluates on validation (`val_final/`, plus `val_best/` if the
+best-by-validation snapshot isn't the final one), then writes Kaggle test predictions (`test_best/predictions.csv`;
+`SELECT=final` to use the final adapter), then updates `results/SUMMARY.md`. All of this sits under
+`results/<name>/`, so each experiment waits in the queue only once. If less than 30 min is left after training, the
+job requeues itself; the restarted job skips the finished training and runs the evals.
+
+The evals use `eval.py --from-run results/<name> --select best|final`, which takes the adapter, prompt version and
+repetition penalty from the run and refuses conflicting flags, so train and inference can't drift apart.
 
 ## Seeds and determinism
 

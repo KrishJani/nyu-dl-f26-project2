@@ -14,20 +14,24 @@ def load(p):
 
 def main():
     rows = []
-    for d in sorted(p for p in RESULTS.iterdir() if p.is_dir()):
+    # Top-level runs and nested experiment steps (results/<run>/val_final, test_best, ...).
+    dirs = {p.parent for p in RESULTS.rglob('stats.json')} | {p.parent for p in RESULTS.rglob('job.json')}
+    for d in sorted(dirs):
+        if any(part.startswith(('checkpoint-', 'adapters')) for part in d.relative_to(RESULTS).parts):
+            continue
         s, j = load(d / 'stats.json'), load(d / 'job.json')
         if not s and not j:
             continue
         acc = s.get('accuracy', {})
         f = lambda k: f"{acc[k]['acc']:.1%}" if k in acc else ''
         kind = 'train' if 'steps' in s else ('eval' if 'accuracy' in s else j.get('kind', ''))
-        rows.append([d.name, kind, s.get('max_new_tokens', ''), f('all'), f('easy'), f('medium'), f('hard'),
+        rows.append([str(d.relative_to(RESULTS)), kind, s.get('max_new_tokens', ''), f('all'), f('easy'), f('medium'), f('hard'),
                      f"{s['invalid_rate']:.1%}" if 'invalid_rate' in s else '',
                      f"{s['truncated_rate']:.1%}" if 'truncated_rate' in s else '',
                      s.get('lora_parameters') or s.get('trainable_parameters') or '',
                      s.get('gpu') or j.get('gpu', ''),
                      f"{s['peak_allocated_gib']:.2f}" if s.get('peak_allocated_gib') is not None else '',
-                     f"{s.get('total_seconds', s.get('seconds', 0)):.0f}" if s else '',
+                     f"{s.get('total_seconds', s.get('seconds', s.get('seconds_this_session', 0))):.0f}" if s else '',
                      j.get('wall_seconds', ''), j.get('exit_code', '')])
     hdr = ['run', 'kind', 'max_tok', 'all', 'easy', 'medium', 'hard', 'invalid', 'truncated',
            'lora_params', 'gpu', 'peak_GiB', 'python_s', 'job_wall_s', 'exit']

@@ -9,6 +9,8 @@ Usage:
   python src/eval.py --data data/validation.csv --out-dir results/base_val_t128
   python src/eval.py --data data/validation.csv --adapter results/<run>/adapter \
       --prompt-version p1 --repetition-penalty 1.0 --out-dir results/<run>_val
+  # after train_grpo.py: take adapter, prompt version and penalty from the run itself
+  python src/eval.py --from-run results/grpo_v1 --select best --data data/test.csv --out-dir results/grpo_v1/test_best
 
 Rules respected: one greedy completion per question, max_new_tokens <= 128, the
 fixed parser (starter/reward.py:parse_answer, imported), a prompt built from the
@@ -31,14 +33,40 @@ from inference import (effective_repetition_penalty, generate_records, load_base
 from prompts import versions
 
 
+def resolve_run(a):
+    """Fill adapter / prompt version / repetition penalty from a train_grpo.py run, refusing
+    any explicit flag that contradicts it (train and inference must use one fixed template)."""
+    cfg = json.loads((a.from_run / 'run_config.json').read_text())
+    stats = json.loads((a.from_run / 'stats.json').read_text())  # written only when training finished
+    run_pv, run_rp = cfg['prompt_version'], cfg['eval']['repetition_penalty']
+    if a.prompt_version and a.prompt_version != run_pv:
+        sys.exit(f'--prompt-version {a.prompt_version} != run prompt_version {run_pv}')
+    if '--repetition-penalty' in sys.argv and a.repetition_penalty != run_rp:
+        sys.exit(f'--repetition-penalty {a.repetition_penalty} != run eval.repetition_penalty {run_rp}')
+    if a.adapter:
+        sys.exit('--adapter and --from-run are mutually exclusive')
+    a.prompt_version, a.repetition_penalty = run_pv, run_rp
+    if a.select == 'final':
+        a.adapter, a.selected_step = a.from_run / 'adapter', stats['steps']
+    else:
+        a.selected_step = stats['best_val_step']
+        a.adapter = a.from_run / 'adapters' / f'step_{a.selected_step:05d}'
+    print(f'--from-run {a.from_run}: select={a.select} step={a.selected_step} adapter={a.adapter} '
+          f'prompt={a.prompt_version} repetition_penalty={a.repetition_penalty}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', type=Path, required=True)
     ap.add_argument('--adapter', type=Path, default=None)
     ap.add_argument('--max-new-tokens', type=int, default=128)
-    ap.add_argument('--prompt-version', default='p0', choices=versions())
+    ap.add_argument('--prompt-version', default=None, choices=versions(), help='default p0 (or the run\'s, with --from-run)')
     ap.add_argument('--repetition-penalty', type=float, default=None,
                     help="default: inherit Qwen's generation_config (1.1), as the starter does. 1.0 = no penalty.")
+    ap.add_argument('--from-run', type=Path, default=None,
+                    help='train_grpo.py output dir: use its prompt version, eval repetition penalty and adapter')
+    ap.add_argument('--select', choices=['best', 'final'], default='best',
+                    help='with --from-run: best-by-validation snapshot or the final adapter')
     ap.add_argument('--batch', type=int, default=8, help='8 matches starter predict; padding can change greedy outputs slightly, so keep it fixed when comparing runs.')
     ap.add_argument('--out-dir', type=Path, required=True)
     ap.add_argument('--limit', type=int, default=0, help='debug only: first N rows')
@@ -47,6 +75,11 @@ def main():
     a = ap.parse_args()
     if a.max_new_tokens > 128:
         sys.exit('max_new_tokens must be <= 128 (competition rule).')
+    selected_step = None
+    if a.from_run:
+        resolve_run(a)
+        selected_step = a.selected_step
+    a.prompt_version = a.prompt_version or 'p0'
 
     import torch
     import transformers
@@ -99,6 +132,8 @@ def main():
     stats = {
         'data': str(a.data), 'adapter': str(a.adapter) if a.adapter else None,
         'max_new_tokens': a.max_new_tokens, 'prompt_version': a.prompt_version, 'batch': a.batch,
+        'from_run': str(a.from_run) if a.from_run else None, 'select': a.select if a.from_run else None,
+        'selected_step': selected_step,
         'repetition_penalty': effective_repetition_penalty(model, a.repetition_penalty),
         'n_rows': len(records), 'accuracy': acc, 'accuracy_by_template': {k: v for k, v in summ.get('acc', {}).items() if k not in acc},
         'invalid_rate': summ['invalid_rate'], 'format_fail_rate': summ['format_fail_rate'],

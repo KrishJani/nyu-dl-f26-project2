@@ -16,7 +16,8 @@ run_step() {
   echo "=== [$name] $* ==="
   local t0=$(date +%s)
   local rc=0
-  if $RUN "$@" 2>&1 | tee "$out/log.txt"; then rc=0; else rc=${PIPESTATUS[0]}; fi
+  local tee_flags=(); [[ -n "${RUN_STEP_APPEND:-}" ]] && tee_flags=(-a) && echo "----- $(date) job ${SLURM_JOB_ID:-none} restart ${SLURM_RESTART_COUNT:-0}" >> "$out/log.txt"
+  if $RUN "$@" 2>&1 | tee ${tee_flags[@]+"${tee_flags[@]}"} "$out/log.txt"; then rc=0; else rc=${PIPESTATUS[0]}; fi
   local t1=$(date +%s)
   cat > "$out/job.json" <<JSON
 {"name": "$name", "kind": "$kind", "command": "$*", "exit_code": $rc,

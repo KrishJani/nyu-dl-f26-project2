@@ -4,6 +4,8 @@
 #   bash scripts/kaggle/queue.sh 'OUT=val_best_rp10 bash scripts/kaggle/launch.sh eval_run grpo_v1 "--override-repetition-penalty 1.0"' \
 #                                'bash scripts/kaggle/launch.sh grpo configs/grpo_v2c.yaml'
 # Busy sessions = our dl-p2-* kernels (from results/kaggle/*.launch.json) whose status is queued/running.
+# A kernel whose status can't be read (CLI/network error, e.g. after sleep) counts as busy, so the queue
+# waits instead of over-launching.
 # Logs: results/kaggle/queue.log (+ <key>.fetch.log). Exits non-zero if any launch or fetch failed.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$REPO"
@@ -15,7 +17,8 @@ busy() {
   local n=0 k
   for f in results/kaggle/*.launch.json; do
     k=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['kernel'])" "$f")
-    kaggle kernels status "$k" 2>/dev/null | grep -qiE 'running|queued' && n=$((n + 1))
+    st=$(kaggle kernels status "$k" 2>&1); st=$(sed -n 's/.*KernelWorkerStatus\.\([A-Z_]*\).*/\1/p' <<<"$st" | head -1)
+    [[ "$st" =~ ^(COMPLETE|ERROR|CANCEL) ]] || n=$((n + 1))   # RUNNING, QUEUED or unknown
   done
   echo "$n"
 }

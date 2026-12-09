@@ -8,7 +8,7 @@
 #   bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
 #     job 21 (rejection sampling + SFT + GRPO); attaches the kernel output of the config's rs.from_run
 # 1. refuses uncommitted changes (the commit hash identifies the code that runs)
-# 2. uploads src/, starter/ (no CSVs), scripts/, configs/, requirements.txt as a new version of the
+# 2. uploads src/, starter/ (no CSVs), scripts/, configs/, tests/, requirements.txt as a new version of the
 #    PRIVATE dataset <user>/dl-p2-code (commit hash in the version notes) and waits until it is ready
 # 3. pushes a PRIVATE script kernel <user>/dl-p2-<experiment> (GPU T4, internet on, competition data +
 #    code dataset attached) that runs scripts/kaggle/runner.py -> scripts/run_local.sh <experiment>
@@ -51,7 +51,7 @@ echo "experiment=$EXP key=$KEY commit=$COMMIT user=$KUSER accelerator=$ACCELERAT
 mkdir -p "$STAGE/dataset"
 echo "$COMMIT" > "$STAGE/COMMIT"
 COPYFILE_DISABLE=1 tar --no-mac-metadata --exclude='__pycache__' --exclude='*.csv' --exclude='._*' -czf "$STAGE/dataset/code.tar.gz" \
-    src starter scripts configs requirements.txt -C "$STAGE" COMMIT
+    src starter scripts configs tests requirements.txt -C "$STAGE" COMMIT
 cp "$STAGE/COMMIT" "$STAGE/dataset/COMMIT"
 tar -tzf "$STAGE/dataset/code.tar.gz" | grep -E '\.csv$' && { echo "CSV in code archive: refusing"; exit 1; }
 cat > "$STAGE/dataset/dataset-metadata.json" <<JSON

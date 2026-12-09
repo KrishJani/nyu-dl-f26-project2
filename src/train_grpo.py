@@ -6,7 +6,8 @@
 Rules enforced here:
   - trains ONLY on data/train.csv (asserted); validation.csv is only used for greedy
     evaluation every N steps (logging / model selection), never as training data.
-  - reward = starter/reward.py:arithmetic_reward, passed to TRL unchanged.
+  - reward = starter/reward.py:arithmetic_reward, passed to TRL unchanged (default), or with
+    reward.partial_credit: true the starter reward + closeness credit for valid wrong answers (src/rewards.py).
   - one fixed prompt version for the whole run; prompts see the expression only.
     difficulty / template are used only to ORDER or OVERSAMPLE training rows.
   - <= 1,000,000 trainable LoRA parameters (asserted, printed).
@@ -44,9 +45,10 @@ from pathlib import Path
 import yaml
 
 from analyze import TEMPLATES, template_of
-from common import DATA, DIFFICULTIES, PARAM_CAP, REPO, reward
+from common import DATA, DIFFICULTIES, PARAM_CAP, REPO
 from inference import generate_records, load_base, lora_param_count, summarize
 from prompts import build_messages, versions
+from rewards import make_reward
 from svgplot import moving_average, write_svg
 
 STOPPED_EARLY = 3
@@ -327,8 +329,10 @@ def main():
     print(f'Completions per optimizer step: {per_step} = {per_step // gcfg.num_generations} prompts x {gcfg.num_generations}')
 
     val_cb, log_cb, stop_cb = make_callbacks(cfg, tok, val_rows, out, a.device)
-    # arithmetic_reward from starter/reward.py, unchanged.
-    trainer = GRPOTrainer(model=model, args=gcfg, processing_class=tok, reward_funcs=reward.arithmetic_reward,
+    # arithmetic_reward from starter/reward.py, unchanged, unless reward.partial_credit (src/rewards.py).
+    reward_fn = make_reward(cfg)
+    print(f'Reward: {reward_fn.__name__} {cfg.get("reward") or {}}')
+    trainer = GRPOTrainer(model=model, args=gcfg, processing_class=tok, reward_funcs=reward_fn,
                           train_dataset=ds, callbacks=[val_cb, log_cb, stop_cb])
     val_cb.trainer = trainer
 
@@ -370,7 +374,7 @@ def main():
              'peak_allocated_gib': torch.cuda.max_memory_allocated() / 2**30 if a.device == 'cuda' else None,
              'gpu': torch.cuda.get_device_name() if a.device == 'cuda' else 'cpu',
              'steps': trainer.state.global_step, 'seed': seed, 'prompt_version': pv,
-             'init_adapter': cfg.get('init_adapter'),
+             'init_adapter': cfg.get('init_adapter'), 'reward': reward_fn.__name__,
              'train_rows': len(train_rows), 'completions_per_step': per_step, 'max_prompt_length': max_prompt,
              'inference_repetition_penalty': cfg['eval']['repetition_penalty'],
              'final_val': vals[-1] if vals else None,

@@ -7,7 +7,7 @@ arithmetic_reward (unchanged) and keep those scoring 1.0 that parse_answer accep
 with EOS (not cut off at max_new_tokens). Exact duplicates per question are dropped.
 
   python src/rs_collect.py --config configs/grpo_v3_rs.yaml          # settings from the config's rs: section
-  python src/rs_collect.py --from-run results/grpo_v1 --templates NN*NN-NN --k 8 --out-dir results/x/rs
+  python src/rs_collect.py --from-run results/grpo_v2b --templates NN*NN-NN --k 8 --out-dir results/x/rs
 
 Labels: only train.csv answers are read (asserted), and only through arithmetic_reward. No
 arithmetic is computed here; the model's own sampled working is what gets kept.
@@ -53,7 +53,7 @@ def resolve(a):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--config', default=None, help='take defaults from this YAML\'s rs: section')
-    ap.add_argument('--from-run', type=Path, default=None, help='train_grpo.py run dir (default results/grpo_v1)')
+    ap.add_argument('--from-run', type=Path, default=None, help='train_grpo.py run dir (default results/grpo_v2b)')
     ap.add_argument('--select', choices=['best', 'final'], default=None)
     ap.add_argument('--prompt-version', default=None, choices=versions(), help='must equal the run\'s (checked)')
     ap.add_argument('--templates', nargs='+', default=None, help='template names (analyze.py) or "all"; default NN*NN-NN')
@@ -79,7 +79,7 @@ def main():
         rs = cfg.get('rs', {})
         a.seed = cfg.get('seed', 42) if a.seed is None else a.seed
     pick = lambda name, default: getattr(a, name) if getattr(a, name) is not None else rs.get(name, default)
-    a.from_run = Path(pick('from_run', 'results/grpo_v1'))
+    a.from_run = Path(pick('from_run', 'results/grpo_v2b'))
     a.select = pick('select', 'best')
     a.templates = pick('templates', ['NN*NN-NN'])
     a.k = int(pick('k', 8))

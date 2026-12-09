@@ -177,12 +177,18 @@ reward). It's a training signal only, from train.csv labels inside the reward: i
 exact-match validation/test scoring are unchanged. The starter's `arithmetic_reward` is still called unmodified.
 `grpo_v4_pc` = grpo_v2b + this reward, nothing else.
 
-## Second GRPO round (`configs/grpo_v7_round.yaml`, not launched yet)
+## Second GRPO round (`configs/grpo_v7_round.yaml`)
 
 Starts from grpo_v6's best-by-validation adapter (`init_adapter: results/grpo_v6@best`, resolved from v6's
 `stats.json` at start; on Kaggle `launch.sh` attaches v6's kernel output) and trains 300 more steps at lr 2e-5 on
 **medium + hard** train rows only (`data.difficulties`: difficulty selects rows, it never enters the prompt).
 Everything else is v6 (p9, LoRA q,k,v,o r=7, penalty 1.1). Step 0 of its validation log re-measures v6's best.
+
+Launched automatically because v6 passed the gate (best validation >= 288/300 and `NN*NN-NN` split rate >= 50%;
+`scripts/kaggle/launch_if.sh`). Result (Kaggle T4): step 0 = 296/300 (v6's best, re-measured), best 297/300 at
+steps 100 and 150 (selected: 150), 296/300 at step 300. Against v6: 1 question fixed, 0 broken (exact McNemar
+p = 1), so the second round is within noise. The 3 remaining errors are all `NN*NN-NN` with the split used: one
+wrong partial product, two wrong additions.
 
 ## Rejection-sampling SFT warm start (job 21, `configs/grpo_v3_rs.yaml`)
 
@@ -212,6 +218,16 @@ starter GRPO, 150 steps, seed 42, eval at 64 and 128) can run on Burst (A100, bf
 `launch.sh base_eval`, `launch.sh starter_grpo`). When both exist we keep both: Kaggle results live under
 `results/kaggle/<key>/repo/results/`, Burst results under `results/`, and every `stats.json` / `SUMMARY.md` row
 records the GPU, since bf16 vs fp16 can change a few greedy outputs.
+
+Kaggle (Tesla T4, fp16) results, validation, 300 rows:
+
+| baseline | tokens | all | easy | medium | hard | NN+NN | NN-NN | NN*N | NN+N*N | (NN-NN)*N | NN*NN-NN |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| base model, p0 | 64 and 128 (identical) | 46.7% | 95% | 42% | 3% | 98% | 92% | 80% | 4% | 4% | 2% |
+| starter GRPO (150 steps, seed 42) | 64 and 128 (identical) | 47.0% | 96% | 43% | 2% | 98% | 94% | 82% | 4% | 4% | 0% |
+
+With p0 the model answers directly (about 6 tokens), so the token budget makes no difference. The unmodified
+`starter/baseline.py predict` gives the same accuracy (140/300 and 141/300).
 
 ## Seeds and determinism
 

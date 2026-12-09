@@ -1,0 +1,80 @@
+{
+  "data": "data/validation.csv",
+  "adapter": null,
+  "max_new_tokens": 64,
+  "prompt_version": "v0",
+  "batch": 8,
+  "from_run": null,
+  "select": null,
+  "selected_step": null,
+  "overrides": {},
+  "repetition_penalty": 1.1,
+  "n_rows": 300,
+  "accuracy": {
+    "all": {
+      "acc": 0.4666666666666667,
+      "n": 300
+    },
+    "easy": {
+      "acc": 0.95,
+      "n": 100
+    },
+    "medium": {
+      "acc": 0.42,
+      "n": 100
+    },
+    "hard": {
+      "acc": 0.03,
+      "n": 100
+    }
+  },
+  "accuracy_by_template": {
+    "NN+NN": 0.98,
+    "NN-NN": 0.92,
+    "NN*N": 0.8,
+    "NN+N*N": 0.04,
+    "(NN-NN)*N": 0.04,
+    "NN*NN-NN": 0.02
+  },
+  "invalid_rate": 0.006666666666666667,
+  "format_fail_rate": 0.006666666666666667,
+  "truncated_rate": 0.0,
+  "mean_gen_tokens": 5.763333333333334,
+  "split_NNxNN-NN": {
+    "n": 42,
+    "n_split": 0,
+    "split_rate": 0.0,
+    "acc_with_split": null,
+    "n_with_split": 0,
+    "acc_without_split": 0.023809523809523808,
+    "n_without_split": 42,
+    "n_not_applicable": 8
+  },
+  "lora_parameters": null,
+  "device": "cuda",
+  "dtype": "float16",
+  "gpu": "Tesla T4",
+  "peak_allocated_gib": 0.9877395629882812,
+  "generation_seconds": 14.820038103999991,
+  "total_seconds": 17.22430241699999,
+  "generation_config": {
+    "do_sample": true,
+    "temperature": 0.7,
+    "top_k": 20,
+    "top_p": 0.8,
+    "repetition_penalty": 1.1,
+    "pad_token_id": 151643,
+    "eos_token_id": [
+      151645,
+      151643
+    ]
+  },
+  "versions": {
+    "python": "3.11.18",
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "transformers": "4.52.4",
+    "peft": "0.15.2"
+  },
+  "seed": 0
+}

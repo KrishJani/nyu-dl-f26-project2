@@ -1,0 +1,51 @@
+# GRPO v6: grpo_v1 with ONE change: prompt p9 (single user message: rules + one worked example with the
+# tens/ones split on one chained line). LoRA q,k,v,o r=7 (946,176 params), same hyperparameters, penalty 1.1.
+# Every key can be overridden from the command line: --set grpo.learning_rate=5e-5
+name: grpo_v6                # = grpo_v1 + prompt p9 (the ONLY change)
+seed: 42
+
+# One fixed template for training AND inference (src/prompts.py). Pick from the prompt screen.
+prompt_version: p9           # v6: the one change vs grpo_v1 (p7)
+
+lora:
+  r: 7
+  alpha: 14                  # 2 x r, as in the starter
+  dropout: 0.0
+  target_modules: [q_proj, k_proj, v_proj, o_proj]   # r=7 -> 946,176 trainable params (cap 1,000,000)
+
+grpo:                        # keys map 1:1 onto trl 0.18.1 GRPOConfig fields
+  num_generations: 8
+  per_device_train_batch_size: 8    # completions per micro-batch (1 prompt x 8 generations)
+  gradient_accumulation_steps: 4    # -> 32 completions = 4 prompts per optimizer step
+  num_train_epochs: 1               # 1 epoch = all 1,800 train rows = 450 optimizer steps
+  max_completion_length: 128
+  temperature: 1.0
+  top_p: 1.0
+  top_k: null
+  repetition_penalty: 1.1           # sampling penalty during training (TRL default 1.0)
+  learning_rate: 1.0e-4
+  lr_scheduler_type: linear
+  warmup_ratio: 0.0
+  max_grad_norm: 1.0
+  beta: 0.0                         # no KL -> no reference model
+  loss_type: grpo                   # same as the starter (trl 0.18.1 also has bnpo, dr_grpo)
+  scale_rewards: true
+  mask_truncated_completions: false
+  extra: {}                         # any other GRPOConfig field, passed through (validated)
+
+data:
+  curriculum: false                 # true: easy -> medium -> hard each epoch (disables shuffling)
+  oversample_template: null         # e.g. "NN*NN-NN"
+  oversample_factor: 1              # total copies of each row of that template (2 = doubled)
+
+checkpoint:
+  save_steps: 50
+  save_total_limit: 2
+  stop_margin_minutes: 10           # checkpoint + requeue this long before the SLURM time limit
+
+eval:                               # greedy validation during training (evaluation only)
+  every_steps: 50
+  at_start: true
+  max_new_tokens: 128
+  batch: 8                          # same as eval.py, so numbers are comparable
+  repetition_penalty: 1.1           # validation + test inference; null = same as grpo.repetition_penalty

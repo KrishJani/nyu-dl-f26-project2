@@ -33,6 +33,7 @@ from common import DIFFICULTIES, PARAM_CAP
 from inference import (effective_repetition_penalty, generate_records, load_base, lora_param_count,
                        set_determinism, summarize)
 from prompts import versions
+from split_detect import split_report
 
 
 def resolve_run(a):
@@ -151,6 +152,7 @@ def main():
         'n_rows': len(records), 'accuracy': acc, 'accuracy_by_template': {k: v for k, v in summ.get('acc', {}).items() if k not in acc},
         'invalid_rate': summ['invalid_rate'], 'format_fail_rate': summ['format_fail_rate'],
         'truncated_rate': summ['truncated_rate'], 'mean_gen_tokens': summ['mean_gen_tokens'],
+        'split_NNxNN-NN': split_report(records) if records and 'correct' in records[0] else None,
         'lora_parameters': n_lora,
         'device': a.device, 'dtype': str(dtype).replace('torch.', ''),
         'gpu': torch.cuda.get_device_name() if a.device == 'cuda' else platform.processor(),

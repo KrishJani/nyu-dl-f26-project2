@@ -6,7 +6,7 @@ Each entry maps expression -> chat messages list.
 
 Note: Qwen2.5's chat template inserts its default system message
 ("You are Qwen, created by Alibaba Cloud...") when no system message is given
-(p0, p1, p3). p2 supplies its own system message instead.
+(p0, p1, p3, p4, p5). p2 supplies its own system message instead.
 """
 from common import reward
 
@@ -51,7 +51,29 @@ def p3(expression):
     return [{'role': 'user', 'content': f'Calculate {expression} step by step.\n\n{RULES}\n\n{EXAMPLE}\n\nNow calculate {expression}.'}]
 
 
-PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3}
+def p4(expression):
+    """Short instruction only, no rule list."""
+    return [{'role': 'user', 'content': f'Calculate {expression}. Write each step on its own line as `a op b = c`, '
+                                        'then finish with a line `FINAL: <answer>`.'}]
+
+
+# p5: two FIXED few-shot chat turns (identical for every question), using the handout's examples.
+# Neither expression occurs in train/validation/test (checked: 0 matches in data/*.csv).
+FEW_SHOT = [
+    ('(43 - 17) * 6', '43 - 17 = 26\n26 * 6 = 156\nFINAL: 156'),
+    ('23 * 14 - 37', '23 * 10 = 230\n23 * 4 = 92\n230 + 92 = 322\n322 - 37 = 285\nFINAL: 285'),
+]
+
+
+def p5(expression):
+    """p4 as the final user turn, preceded by the two fixed worked examples as user/assistant turns."""
+    shots = []
+    for q, ans in FEW_SHOT:
+        shots += p4(q) + [{'role': 'assistant', 'content': ans}]
+    return shots + p4(expression)
+
+
+PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5}
 ALIASES = {'v0': 'p0'}  # v0 = name used by the first baseline jobs
 
 

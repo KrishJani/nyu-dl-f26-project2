@@ -103,6 +103,9 @@ def summarize(records):
            'mean_gen_tokens': sum(r['n_gen_tokens'] for r in records) / n}
     if records and 'correct' in records[0]:
         acc = lambda sub: sum(r['correct'] for r in sub) / len(sub) if sub else None
+        ok = [r['n_gen_tokens'] for r in records if r['correct']]
+        out['mean_gen_tokens_correct'] = sum(ok) / len(ok) if ok else None   # does correct working fit in 128?
+        out['max_gen_tokens_correct'] = max(ok) if ok else None
         out['acc'] = {'all': acc(records)}
         for d in DIFFICULTIES:
             out['acc'][d] = acc([r for r in records if r['difficulty'] == d])

@@ -9,7 +9,8 @@ from common import RESULTS
 
 
 def load(p):
-    return json.loads(p.read_text()) if p.exists() else {}
+    # strict=False: tolerate raw control characters (old job.json files had a newline in "gpu").
+    return json.loads(p.read_text(), strict=False) if p.exists() else {}
 
 
 def main():

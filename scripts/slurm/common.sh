@@ -8,7 +8,8 @@ cd "$REPO"
 source scripts/env/config.sh
 RUN="bash scripts/env/run_in_env.sh"
 
-gpu_name() { nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 || echo none; }
+# Under pipefail a nonzero nvidia-smi exit used to append "none" after the name (a newline inside job.json).
+gpu_name() { local n; n=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 | tr -d '\r\n"'); echo "${n:-none}"; }
 
 run_step() {
   local name="$1" kind="$2"; shift 2

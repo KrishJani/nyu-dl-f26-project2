@@ -1,0 +1,21 @@
+# CPU dry run only: tiny sizes to exercise the code path. Not a real experiment.
+name: dryrun_cpu
+seed: 42
+prompt_version: p1
+lora: {r: 7, alpha: 14, dropout: 0.0, target_modules: [q_proj, k_proj, v_proj, o_proj]}
+grpo:
+  num_generations: 2
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 2
+  max_steps: 4
+  max_completion_length: 16
+  temperature: 1.0
+  top_p: 1.0
+  top_k: null
+  repetition_penalty: 1.0
+  learning_rate: 1.0e-4
+  beta: 0.0
+  loss_type: grpo
+data: {curriculum: true, oversample_template: "NN*NN-NN", oversample_factor: 2}
+checkpoint: {save_steps: 2, save_total_limit: 2}
+eval: {every_steps: 2, at_start: true, max_new_tokens: 16, batch: 4, repetition_penalty: null}

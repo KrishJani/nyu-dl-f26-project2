@@ -80,3 +80,21 @@ To commit results from the cluster, run `git add results && git commit -m "Basel
 (this needs a token with write access). `.gitignore` lets through only `predictions.csv`, `stats.json` and
 `SUMMARY.md`. The rest, including `predictions.jsonl`, `analysis.md`, logs and adapters, stays on the cluster;
 download it with the OOD Files app if you need it locally.
+
+## 7. Prompt screen and GRPO training
+
+```bash
+git pull                                                               # get the latest scripts first
+bash scripts/slurm/submit_all.sh 10                                    # prompt screen, ~15-30 min
+cat results/prompt_screen/summary.md
+CONFIG=configs/grpo_v1.yaml bash scripts/slurm/submit_all.sh 20        # GRPO training
+tail -f results/grpo_v1/log.txt                                        # [val] lines every 50 steps
+```
+
+Job 20 checkpoints every 50 steps. When it nears its 8 h limit it checkpoints and requeues itself (at most 6 times).
+To continue after that, submit it again with the same `CONFIG`/`EXTRA_ARGS`; it resumes automatically. To start a
+config over, delete `results/<name>/` or pass `EXTRA_ARGS="--fresh"`.
+
+`git pull` is safe while baseline jobs are queued: the `v0` prompt name still works (it is an alias of `p0`), and
+the refactored `eval.py` gave identical completions to the previous version in a CPU check.
+

@@ -19,15 +19,21 @@ starter/      official starter code, byte-for-byte unmodified (checked by script
 data/         NOT in git: unzip project2_data.zip here (checked by scripts/data.sha256)
 src/
   common.py     paths + imports parse_answer/INVALID from starter/reward.py
-  prompts.py    prompt registry; v0 = starter prompt (reward.messages)
-  eval.py       deterministic greedy eval -> predictions.csv, predictions.jsonl, stats.json
-  analyze.py    template x failure-type table + example completions
-  summarize.py  collects results/*/stats.json + job.json into results/SUMMARY.md
+  prompts.py        prompt versions p0-p3 (p0 = starter prompt; v0 is an alias of p0)
+  inference.py      shared greedy generation + scoring (used by eval, screen and training)
+  eval.py           deterministic greedy eval -> predictions.csv, predictions.jsonl, stats.json
+  analyze.py        template x failure-type table + example completions
+  prompt_screen.py  base model, prompt x repetition-penalty screen on 300 train rows
+  train_grpo.py     LoRA + GRPO training from a YAML config (checkpoint/resume, periodic val eval)
+  svgplot.py        dependency-free SVG plots (reward curve)
+  summarize.py      collects results/*/stats.json + job.json into results/SUMMARY.md
+configs/        training configs (grpo_v1.yaml; dryrun_cpu.yaml is for CPU code-path tests only)
 scripts/
   env/config.sh         HPC settings for NYU Cloud Bursting (account, partitions, image, overlay)
   env/setup_env.sh      one-time env build (new Singularity overlay, Python 3.11)
   env/run_in_env.sh     runs a command inside the env
-  slurm/00..03_*.sbatch the job sequence; slurm/submit_all.sh submits it as a chain
+  slurm/00..03_*.sbatch baseline sequence; 10 = prompt screen; 20 = GRPO training
+  slurm/submit_all.sh   submits the given jobs as a dependency chain
 results/      one folder per run (see below)
 logs/         SLURM stdout, logs/<jobname>_<jobid>.out (not in git)
 notebooks/    exploration only
@@ -89,6 +95,47 @@ python src/summarize.py
 python src/eval.py --data data/test.csv --adapter <adapter> --max-new-tokens <N> --out-dir results/<run>_test
 ```
 
+## Prompt screen and GRPO training
+
+```bash
+bash scripts/slurm/submit_all.sh 10                                    # prompt screen -> results/prompt_screen/
+CONFIG=configs/grpo_v1.yaml bash scripts/slurm/submit_all.sh 20        # GRPO -> results/grpo_v1/
+CONFIG=configs/grpo_v1.yaml EXTRA_ARGS="--set grpo.learning_rate=5e-5 --set name=grpo_v1_lr5e-5" \
+  bash scripts/slurm/submit_all.sh 20                                  # variant with overrides
+```
+
+**Prompt versions** (`src/prompts.py`): `p0` is the starter prompt. `p1` adds step-by-step rules (parentheses and
+multiplication first, one `a op b = c` per line, split a two-digit multiplier into tens and ones, last line exactly
+`FINAL: <integer>`). `p2` is `p1` plus a system message with the same rules. `p3` is `p1` plus one worked example
+(`23 * 14 - 37`, which is not in any data split). Training and inference must use the same version.
+
+**Prompt screen** (job 10): base model only, every prompt version × greedy `repetition_penalty` ∈ {1.1 (Qwen/starter
+default), 1.0}, 128 tokens. It runs on a fixed balanced sample of 300 **train** rows (50 per template, seed 0) and
+reports accuracy per template, the format-failure rate (invalid parse without truncation), the truncation rate and
+mean tokens.
+
+**Training** (job 20, `src/train_grpo.py`): the reward is `starter/reward.py:arithmetic_reward`, unchanged, and the
+script trains only on `data/train.csv`. Settings come from YAML and map 1:1 onto TRL 0.18.1 `GRPOConfig` fields;
+unknown fields are rejected. `grpo_v1` uses q/k/v/o LoRA r=7 (946,176 params), 8 generations, 4 prompts
+(32 completions) per optimizer step, 128 completion tokens, temperature 1.0, lr 1e-4, beta 0, 1 epoch = 450 steps.
+- `max_prompt_length` is set to the longest tokenized prompt, so prompts are never truncated. The starter's 128
+  would cut p1–p3.
+- Optional curriculum (easy → medium → hard, shuffling off) and oversampling of one template (e.g. `NN*NN-NN`).
+- The sampling `repetition_penalty` is a config value. Periodic validation evals use the same value by default,
+  so training matches inference. Note that the starter trained at 1.0 (TRL's default) but evaluated at 1.1
+  (Qwen's default).
+- Checkpoints every `checkpoint.save_steps` steps. A (re)started job resumes from the latest checkpoint and refuses
+  if the config changed. About 10 minutes before the SLURM time limit, or on SIGTERM, it checkpoints, exits 3, and
+  the sbatch requeues it.
+- Every `eval.every_steps` steps it runs a greedy validation eval (same code as `eval.py`): overall, per difficulty
+  and per template, written to `val_log.csv`, with an adapter snapshot in `adapters/step_N/` for model selection.
+  Validation is never used as training data.
+- `train_log.csv` has per-step reward, `frac_reward_zero_std` (groups with no learning signal), lengths, clipping,
+  loss and lr. `reward.svg` plots them.
+
+Evaluate a chosen snapshot with the same prompt and penalty it was trained with, e.g.
+`python src/eval.py --data data/validation.csv --adapter results/grpo_v1/adapters/step_00450 --prompt-version p1 --repetition-penalty 1.0 --out-dir results/grpo_v1_val`.
+
 ## Seeds and determinism
 
 - Training: seed 42 (`transformers.set_seed` + `GRPOConfig(seed=42)` in the starter).
@@ -98,7 +145,7 @@ python src/eval.py --data data/test.csv --adapter <adapter> --max-new-tokens <N>
 - `generate()` inherits Qwen's `generation_config` exactly as the starter does (`stats.json` records it). With
   `do_sample=False` temperature/top-p/top-k are ignored, **but Qwen's `repetition_penalty=1.1` still applies**
   to greedy decoding (it penalises repeated tokens, e.g. repeated digits). We keep it so our numbers match the
-  official baseline; any change to it would be a deliberate, documented experiment.
+  official baseline. `--repetition-penalty 1.0` turns it off; any change is a deliberate, documented experiment.
 - BF16 on Ampere+ GPUs, FP16 on V100/T4 (starter rule). Results can differ slightly between GPU types, so
   `stats.json` records the GPU.
 

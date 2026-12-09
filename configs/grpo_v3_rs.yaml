@@ -1,7 +1,7 @@
-# GRPO v3_rs: rejection-sampling SFT warm start, then GRPO exactly as grpo_v1.
-#   1. rs:   sample K=8 completions per TRAIN question (NN*NN-NN) from grpo_v1 best, keep reward-1.0 ones (src/rs_collect.py)
-#   2. sft:  new LoRA (same lora: as v1) trained on those completions only; evaluated on validation = SFT-only result
-#   3. grpo: grpo_v1 settings, starting from the SFT adapter (init_adapter)
+# GRPO v3_rs: rejection-sampling SFT warm start, then GRPO exactly as grpo_v2b (the base config since Dec 9).
+#   1. rs:   sample K=8 completions per TRAIN question (NN*NN-NN) from grpo_v2b best, keep reward-1.0 ones (src/rs_collect.py)
+#   2. sft:  new LoRA (same lora: as v2b, MLP r=2) trained on those completions only; validation = SFT-only result
+#   3. grpo: grpo_v2b settings, starting from the SFT adapter (init_adapter)
 # One job: scripts/slurm/21_rs_sft_grpo.sbatch (Kaggle: launch.sh rs_grpo configs/grpo_v3_rs.yaml).
 # Every key can be overridden from the command line: --set grpo.learning_rate=5e-5
 name: grpo_v3_rs             # GRPO output: results/grpo_v3_rs
@@ -11,10 +11,10 @@ seed: 42
 prompt_version: p7
 
 lora:
-  r: 7
-  alpha: 14                  # 2 x r, as in the starter
+  r: 2
+  alpha: 4                   # 2 x r, as in grpo_v1
   dropout: 0.0
-  target_modules: [q_proj, k_proj, v_proj, o_proj]   # r=7 -> 946,176 trainable params (cap 1,000,000)
+  target_modules: [gate_proj, up_proj, down_proj]   # r=2 -> 24 x 3 x 2 x (896+4864) = 829,440 params
 
 grpo:                        # keys map 1:1 onto trl 0.18.1 GRPOConfig fields
   num_generations: 8
@@ -56,11 +56,11 @@ eval:                               # greedy validation during training (evaluat
 init_adapter: results/grpo_v3_rs_sft/adapter   # GRPO starts from the SFT warm start (written by step 2)
 
 rs:                                 # src/rs_collect.py: train.csv questions only; no arithmetic code
-  from_run: results/grpo_v1         # sampler: this run's adapter + its prompt version and sampling settings
-  select: best                      # best-by-validation snapshot (step 350 for grpo_v1)
+  from_run: results/grpo_v2b        # sampler: this run's adapter + its prompt version and sampling settings
+  select: best                      # best-by-validation snapshot (step 300 for grpo_v2b)
   templates: [NN*NN-NN]             # or [all]
   k: 8                              # samples per question
-  temperature: 1.0                  # = grpo_v1 grpo.temperature; repetition penalty, top_p, top_k from the run
+  temperature: 1.0                  # = grpo_v2b grpo.temperature; repetition penalty, top_p, top_k from the run
   max_new_tokens: 128
   out_dir: results/grpo_v3_rs_sft/rs
 

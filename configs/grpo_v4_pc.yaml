@@ -1,0 +1,55 @@
+# GRPO v4_pc: grpo_v2b (the base config since Dec 9) with ONE change: partial-credit reward (src/rewards.py).
+# Every key can be overridden from the command line: --set grpo.learning_rate=5e-5
+name: grpo_v4_pc             # = grpo_v2b + reward.partial_credit (the ONLY change)
+seed: 42
+
+# One fixed template for training AND inference (src/prompts.py). Pick from the prompt screen.
+prompt_version: p7
+
+lora:
+  r: 2
+  alpha: 4                   # 2 x r, as in grpo_v1
+  dropout: 0.0
+  target_modules: [gate_proj, up_proj, down_proj]   # r=2 -> 24 x 3 x 2 x (896+4864) = 829,440 params
+
+grpo:                        # keys map 1:1 onto trl 0.18.1 GRPOConfig fields
+  num_generations: 8
+  per_device_train_batch_size: 8    # completions per micro-batch (1 prompt x 8 generations)
+  gradient_accumulation_steps: 4    # -> 32 completions = 4 prompts per optimizer step
+  num_train_epochs: 1               # 1 epoch = all 1,800 train rows = 450 optimizer steps
+  max_completion_length: 128
+  temperature: 1.0
+  top_p: 1.0
+  top_k: null
+  repetition_penalty: 1.1           # sampling penalty during training (TRL default 1.0)
+  learning_rate: 1.0e-4
+  lr_scheduler_type: linear
+  warmup_ratio: 0.0
+  max_grad_norm: 1.0
+  beta: 0.0                         # no KL -> no reference model
+  loss_type: grpo                   # same as the starter (trl 0.18.1 also has bnpo, dr_grpo)
+  scale_rewards: true
+  mask_truncated_completions: false
+  extra: {}                         # any other GRPOConfig field, passed through (validated)
+
+data:
+  curriculum: false                 # true: easy -> medium -> hard each epoch (disables shuffling)
+  oversample_template: null         # e.g. "NN*NN-NN"
+  oversample_factor: 1              # total copies of each row of that template (2 = doubled)
+
+checkpoint:
+  save_steps: 50
+  save_total_limit: 2
+  stop_margin_minutes: 10           # checkpoint + requeue this long before the SLURM time limit
+
+eval:                               # greedy validation during training (evaluation only)
+  every_steps: 50
+  at_start: true
+  max_new_tokens: 128
+  batch: 8                          # same as eval.py, so numbers are comparable
+  repetition_penalty: 1.1           # validation + test inference; null = same as grpo.repetition_penalty
+
+reward:                             # src/rewards.py (training signal only; validation/test stay exact-match)
+  partial_credit: true              # v4: the one change vs grpo_v2b. false = starter arithmetic_reward
+  pc_max: 0.4                       # valid wrong answer: 0.1 + 0.4 * max(0, 1 - |pred-gold| / (pc_rel*|gold| + 1)) < 0.5
+  pc_rel: 0.02

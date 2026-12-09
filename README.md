@@ -155,21 +155,37 @@ job requeues itself; the restarted job skips the finished training and runs the 
 The evals use `eval.py --from-run results/<name> --select best|final`, which takes the adapter, prompt version and
 repetition penalty from the run and refuses conflicting flags, so train and inference can't drift apart.
 
+## Base config: grpo_v2b
+
+From Dec 9 new experiments start from `configs/grpo_v2b.yaml` (grpo_v1 with LoRA on the MLP only, gate/up/down
+r=2, 829,440 params) and change one thing each. Validation (best checkpoint): v2b 95.7% (step 300) vs v1 94.0%
+(step 350); v2b reached ~94% by step 50, v1 by step ~150. Public LB: both 0.92222.
+
+## Partial-credit reward (`reward.partial_credit`, `configs/grpo_v4_pc.yaml`)
+
+`src/rewards.py`, tested by `tests/test_rewards.py` (run in job 00). Exact answers keep the starter's 1.0 and
+missing/invalid answers its 0.0; a valid but wrong answer gets the starter's 0.1 plus
+`0.4 * max(0, 1 - |pred - gold| / (0.02*|gold| + 1))`, so a near miss earns up to 0.5 and never reaches an exact
+answer. The aim is a learning signal in groups where all 8 samples are wrong (zero variance under the starter
+reward). It's a training signal only, from train.csv labels inside the reward: inference, the parser and the
+exact-match validation/test scoring are unchanged. The starter's `arithmetic_reward` is still called unmodified.
+`grpo_v4_pc` = grpo_v2b + this reward, nothing else.
+
 ## Rejection-sampling SFT warm start (job 21, `configs/grpo_v3_rs.yaml`)
 
 One job, three steps (`scripts/slurm/21_rs_sft_grpo.sbatch`; Kaggle: `launch.sh rs_grpo configs/grpo_v3_rs.yaml`):
 
 1. `src/rs_collect.py`: for each **train.csv** question of the chosen templates (default `NN*NN-NN`), sample K=8
-   completions from a finished run's adapter (default grpo_v1, best-by-validation snapshot) with that run's prompt
+   completions from a finished run's adapter (default grpo_v2b, best-by-validation snapshot) with that run's prompt
    and sampling settings (temperature 1.0, its repetition penalty), as TRL samples during GRPO. Keep completions
    that the starter's `arithmetic_reward` scores 1.0 (the parser accepts them and they match the train label) and
    that ended with EOS; drop exact duplicates. `rs.jsonl` keeps the per-question counts. No arithmetic code: the
    only labels are train.csv answers, used through the unchanged reward function.
-2. `src/sft_warmstart.py`: a new LoRA (same `lora:` config as grpo_v1) on the base model, trained on the kept
+2. `src/sft_warmstart.py`: a new LoRA (same `lora:` config as the GRPO run: v2b's MLP r=2) on the base model, trained on the kept
    completions only (loss on the completion tokens), small lr (5e-5), 2 epochs. Its adapter is evaluated on
    validation with `eval.py` (same greedy decoding, parser, prompt and penalty): this is the **SFT-only result**
    (`results/grpo_v3_rs_sft/val/`).
-3. GRPO with grpo_v1's settings, starting from that adapter (`init_adapter:` in the config; LoRA shape asserted),
+3. GRPO with grpo_v2b's settings, starting from that adapter (`init_adapter:` in the config; LoRA shape asserted),
    then the usual val/test evals (job 20).
 
 ## Baselines on two platforms

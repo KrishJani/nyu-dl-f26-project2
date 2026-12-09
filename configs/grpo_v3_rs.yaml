@@ -1,5 +1,6 @@
 # GRPO v3_rs: rejection-sampling SFT warm start, then GRPO exactly as grpo_v2b (the base config since Dec 9).
-#   1. rs:   sample K=8 completions per TRAIN question (NN*NN-NN) from grpo_v2b best, keep reward-1.0 ones (src/rs_collect.py)
+#   1. rs:   sample K=8 completions per TRAIN question (NN*NN-NN) from the BASE model with p8; keep reward-1.0 ones
+#            that use the tens/ones split (src/rs_collect.py; rs.source: adapter samples from grpo_v2b best instead)
 #   2. sft:  new LoRA (same lora: as v2b, MLP r=2) trained on those completions only; validation = SFT-only result
 #   3. grpo: grpo_v2b settings, starting from the SFT adapter (init_adapter)
 # One job: scripts/slurm/21_rs_sft_grpo.sbatch (Kaggle: launch.sh rs_grpo configs/grpo_v3_rs.yaml).
@@ -56,11 +57,15 @@ eval:                               # greedy validation during training (evaluat
 init_adapter: results/grpo_v3_rs_sft/adapter   # GRPO starts from the SFT warm start (written by step 2)
 
 rs:                                 # src/rs_collect.py: train.csv questions only; no arithmetic code
-  from_run: results/grpo_v2b        # sampler: this run's adapter + its prompt version and sampling settings
-  select: best                      # best-by-validation snapshot (step 300 for grpo_v2b)
+  source: base+prompt               # base+prompt: base model + rs.prompt_version | adapter: rs.from_run's adapter
+  prompt_version: p8                # base+prompt only: sampling prompt (shows 67 * 30 = 2010 ... split)
+  require_split: true               # NN*NN-NN: keep only correct completions that use the tens/ones split (regex)
+  from_run: results/grpo_v2b        # adapter only: this run's adapter + its prompt version and sampling settings
+  select: best                      # adapter only: best-by-validation snapshot (step 300 for grpo_v2b)
   templates: [NN*NN-NN]             # or [all]
   k: 8                              # samples per question
-  temperature: 1.0                  # = grpo_v2b grpo.temperature; repetition penalty, top_p, top_k from the run
+  temperature: 1.0                  # = grpo_v2b grpo.temperature; repetition penalty, top_p, top_k: grpo: above
+                                    # (base+prompt) or the run's (adapter)
   max_new_tokens: 128
   out_dir: results/grpo_v3_rs_sft/rs
 
@@ -75,3 +80,5 @@ sft:                                # src/sft_warmstart.py: new LoRA from the ba
   warmup_ratio: 0.0
   max_grad_norm: 1.0
   max_per_question: null            # cap kept completions per question (null = all unique ones)
+  prompt_distillation: true         # samples come from p8, SFT/GRPO/inference use prompt_version above (p7).
+                                    # If the p8 screen wins, set prompt_version: p8 instead (then no distillation)

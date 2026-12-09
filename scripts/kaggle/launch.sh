@@ -7,7 +7,7 @@
 #     override with SOURCE_KERNEL=<slug>) as input and writes results/<run>/$OUT
 #   bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
 #   PROMPTS="p7 p8" bash scripts/kaggle/launch.sh prompt_screen      # subset screen, key prompt-screen-p7-p8
-#     job 21 (rejection sampling + SFT + GRPO); attaches the kernel output of the config's rs.from_run
+#     job 21 (rejection sampling + SFT + GRPO); with rs.source: adapter, attaches rs.from_run's kernel output
 # 1. refuses uncommitted changes (the commit hash identifies the code that runs)
 # 2. uploads src/, starter/ (no CSVs), scripts/, configs/, tests/, requirements.txt as a new version of the
 #    PRIVATE dataset <user>/dl-p2-code (commit hash in the version notes) and waits until it is ready
@@ -38,7 +38,7 @@ if [[ "$EXP" == grpo || "$EXP" == rs_grpo ]]; then
   NAME=$(sed -n 's/^name: *\([^ #]*\).*/\1/p' "$CONFIG"); [[ "$EXTRA_ARGS" =~ name=([^ ]+) ]] && NAME="${BASH_REMATCH[1]}"
   KEY="grpo-${NAME//_/-}"
 fi
-if [[ "$EXP" == rs_grpo ]]; then   # the sampler run (rs.from_run) comes from its Kaggle kernel output
+if [[ "$EXP" == rs_grpo ]] && grep -qE '^  source: *adapter' "$CONFIG"; then   # sampler adapter = a Kaggle kernel output
   FROM_RUN=$(sed -n 's/^  from_run: *results\/\([^ #]*\).*/\1/p' "$CONFIG")
   [[ -n "$FROM_RUN" ]] || { echo "no 'rs.from_run: results/<run>' in $CONFIG"; exit 2; }
 fi

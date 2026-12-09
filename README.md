@@ -178,15 +178,19 @@ exact-match validation/test scoring are unchanged. The starter's `arithmetic_rew
 One job, three steps (`scripts/slurm/21_rs_sft_grpo.sbatch`; Kaggle: `launch.sh rs_grpo configs/grpo_v3_rs.yaml`):
 
 1. `src/rs_collect.py`: for each **train.csv** question of the chosen templates (default `NN*NN-NN`), sample K=8
-   completions from a finished run's adapter (default grpo_v2b, best-by-validation snapshot) with that run's prompt
-   and sampling settings (temperature 1.0, its repetition penalty), as TRL samples during GRPO. Keep completions
+   completions at temperature 1.0 (as TRL samples during GRPO). Sampler `rs.source`: `base+prompt` (default:
+   the base model with `rs.prompt_version`, p8) or `adapter` (a finished run's adapter, e.g. grpo_v2b best, with
+   that run's prompt and sampling settings). With `rs.require_split`, `NN*NN-NN` completions are kept only if they
+   use the tens/ones split (`src/split_detect.py`, regex on the text; rows whose factors are tens multiples are
+   exempt). Kept counts per template are in `rs/stats.json`. Keep completions
    that the starter's `arithmetic_reward` scores 1.0 (the parser accepts them and they match the train label) and
    that ended with EOS; drop exact duplicates. `rs.jsonl` keeps the per-question counts. No arithmetic code: the
    only labels are train.csv answers, used through the unchanged reward function.
 2. `src/sft_warmstart.py`: a new LoRA (same `lora:` config as the GRPO run: v2b's MLP r=2) on the base model, trained on the kept
    completions only (loss on the completion tokens), small lr (5e-5), 2 epochs. Its adapter is evaluated on
    validation with `eval.py` (same greedy decoding, parser, prompt and penalty): this is the **SFT-only result**
-   (`results/grpo_v3_rs_sft/val/`).
+   (`results/grpo_v3_rs_sft/val/`). The SFT prompt is always the run's `prompt_version` (p7 for v3_rs); training
+   on completions sampled with another prompt (base + p8) must be enabled explicitly (`sft.prompt_distillation`).
 3. GRPO with grpo_v2b's settings, starting from that adapter (`init_adapter:` in the config; LoRA shape asserted),
    then the usual val/test evals (job 20).
 
@@ -217,6 +221,10 @@ records the GPU, since bf16 vs fp16 can change a few greedy outputs.
   `stats.json` records the GPU.
 
 ## Diagnostics: paired comparison and step-level errors
+
+- Prompt screen split report: for `NN*NN-NN` rows, how often the completion uses the tens/ones split (a
+  tens-multiple product step `a * 30 =` followed by an addition; `src/split_detect.py`, regex only) and accuracy
+  with vs without it, per prompt and penalty (`summary.md`, `stats.json` → `results[*].split`).
 
 - `src/compare_runs.py A.csv B.csv --gold data/validation.csv`: paired comparison of two runs on the same
   questions: fixed / broken per difficulty and template, exact McNemar p-value on the discordant pairs.

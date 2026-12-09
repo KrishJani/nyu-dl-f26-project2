@@ -9,6 +9,7 @@
 #   CONFIG=configs/grpo_v1.yaml bash scripts/run_local.sh grpo   # 00 + 20 train + val eval + test predictions
 #   FROM_RUN=results/grpo_v1 OUT=val_best_rp10 EVAL_EXTRA="--override-repetition-penalty 1.0" \
 #     bash scripts/run_local.sh eval_run                      # 00 + 30 re-evaluate a finished run's adapter
+#   CONFIG=configs/grpo_v3_rs.yaml bash scripts/run_local.sh rs_grpo   # 00 + 21 rejection sampling + SFT + GRPO
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$REPO"
 export ENV_MODE=local SLURM_SUBMIT_DIR="$REPO"
@@ -28,7 +29,8 @@ case "${1:-}" in
   prompt_screen) job 00_reward_tests.sbatch && job 10_prompt_screen.sbatch || rc=$? ;;
   grpo)          job 00_reward_tests.sbatch && job 20_train_grpo.sbatch || rc=$? ;;
   eval_run)      job 00_reward_tests.sbatch && job 30_eval_run.sbatch || rc=$? ;;
-  *) echo "usage: $0 base_eval|starter_grpo|prompt_screen|grpo|eval_run"; exit 2 ;;
+  rs_grpo)       job 00_reward_tests.sbatch && job 21_rs_sft_grpo.sbatch || rc=$? ;;
+  *) echo "usage: $0 base_eval|starter_grpo|prompt_screen|grpo|eval_run|rs_grpo"; exit 2 ;;
 esac
 python src/summarize.py >/dev/null && echo && cat results/SUMMARY.md || true
 echo "run_local.sh $1: exit $rc"

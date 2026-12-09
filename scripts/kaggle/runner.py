@@ -115,10 +115,11 @@ def main():
         'assert cc in torch.cuda.get_arch_list(), f"no kernels for {cc}"'])
 
     extra_env = {}
-    if SETTINGS['experiment'] == 'eval_run':
+    if SETTINGS.get('from_run'):   # eval_run, rs_grpo: a finished run from an attached kernel output
         stage('from_run')
-        extra_env = dict(FROM_RUN=stage_from_run(SETTINGS['from_run']), OUT=SETTINGS['out'],
-                         EVAL_EXTRA=SETTINGS.get('extra_args', ''))
+        run_dir = stage_from_run(SETTINGS['from_run'])
+        if SETTINGS['experiment'] == 'eval_run':
+            extra_env = dict(FROM_RUN=run_dir, OUT=SETTINGS['out'], EVAL_EXTRA=SETTINGS.get('extra_args', ''))
 
     stage('run ' + SETTINGS['experiment'])
     left = int(SETTINGS.get('session_hours', 11.5) * 3600 - (time.time() - T0))

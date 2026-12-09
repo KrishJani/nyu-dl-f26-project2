@@ -22,6 +22,9 @@ Outputs in <output_dir>:
   reward.svg           reward + zero-variance fraction + validation accuracy curves
   stats.json           params, time, peak memory, GPU, best validation step
 
+Config option init_adapter: <path to a LoRA adapter dir>: start GRPO from that adapter (same lora: config,
+asserted) instead of a fresh LoRA, e.g. the SFT warm start of src/sft_warmstart.py (configs/grpo_v3_rs.yaml).
+
 Exit code 3 = stopped early to checkpoint (deadline or SIGTERM); the sbatch requeues.
 """
 import inference  # noqa: F401  (sets CUBLAS_WORKSPACE_CONFIG before torch loads)
@@ -268,9 +271,20 @@ def main():
     model, tok, dtype = load_base(a.device)
     bf16 = dtype == torch.bfloat16
     lc = cfg['lora']
-    model = get_peft_model(model, LoraConfig(task_type='CAUSAL_LM', r=lc['r'], lora_alpha=lc['alpha'],
-                                             target_modules=lc['target_modules'], lora_dropout=lc.get('dropout', 0.0),
-                                             bias='none'))
+    init = cfg.get('init_adapter')
+    if init:  # warm start (e.g. src/sft_warmstart.py): continue training that adapter with GRPO
+        from peft import PeftModel
+        init = REPO / init
+        ac = json.loads((init / 'adapter_config.json').read_text())
+        got = {'r': ac['r'], 'alpha': ac['lora_alpha'], 'target_modules': sorted(ac['target_modules'])}
+        want = {'r': lc['r'], 'alpha': lc['alpha'], 'target_modules': sorted(lc['target_modules'])}
+        assert got == want, f'init_adapter LoRA {got} != config lora {want}'
+        model = PeftModel.from_pretrained(model, str(init), is_trainable=True)
+        print(f'GRPO starts from init_adapter {init}')
+    else:
+        model = get_peft_model(model, LoraConfig(task_type='CAUSAL_LM', r=lc['r'], lora_alpha=lc['alpha'],
+                                                 target_modules=lc['target_modules'], lora_dropout=lc.get('dropout', 0.0),
+                                                 bias='none'))
     for p in model.parameters():  # FP32 trainable adapters (as in the starter)
         if p.requires_grad:
             p.data = p.data.float()
@@ -356,6 +370,7 @@ def main():
              'peak_allocated_gib': torch.cuda.max_memory_allocated() / 2**30 if a.device == 'cuda' else None,
              'gpu': torch.cuda.get_device_name() if a.device == 'cuda' else 'cpu',
              'steps': trainer.state.global_step, 'seed': seed, 'prompt_version': pv,
+             'init_adapter': cfg.get('init_adapter'),
              'train_rows': len(train_rows), 'completions_per_step': per_step, 'max_prompt_length': max_prompt,
              'inference_repetition_penalty': cfg['eval']['repetition_penalty'],
              'final_val': vals[-1] if vals else None,

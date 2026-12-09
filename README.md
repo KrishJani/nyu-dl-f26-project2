@@ -155,6 +155,31 @@ job requeues itself; the restarted job skips the finished training and runs the 
 The evals use `eval.py --from-run results/<name> --select best|final`, which takes the adapter, prompt version and
 repetition penalty from the run and refuses conflicting flags, so train and inference can't drift apart.
 
+## Rejection-sampling SFT warm start (job 21, `configs/grpo_v3_rs.yaml`)
+
+One job, three steps (`scripts/slurm/21_rs_sft_grpo.sbatch`; Kaggle: `launch.sh rs_grpo configs/grpo_v3_rs.yaml`):
+
+1. `src/rs_collect.py`: for each **train.csv** question of the chosen templates (default `NN*NN-NN`), sample K=8
+   completions from a finished run's adapter (default grpo_v1, best-by-validation snapshot) with that run's prompt
+   and sampling settings (temperature 1.0, its repetition penalty), as TRL samples during GRPO. Keep completions
+   that the starter's `arithmetic_reward` scores 1.0 (the parser accepts them and they match the train label) and
+   that ended with EOS; drop exact duplicates. `rs.jsonl` keeps the per-question counts. No arithmetic code: the
+   only labels are train.csv answers, used through the unchanged reward function.
+2. `src/sft_warmstart.py`: a new LoRA (same `lora:` config as grpo_v1) on the base model, trained on the kept
+   completions only (loss on the completion tokens), small lr (5e-5), 2 epochs. Its adapter is evaluated on
+   validation with `eval.py` (same greedy decoding, parser, prompt and penalty): this is the **SFT-only result**
+   (`results/grpo_v3_rs_sft/val/`).
+3. GRPO with grpo_v1's settings, starting from that adapter (`init_adapter:` in the config; LoRA shape asserted),
+   then the usual val/test evals (job 20).
+
+## Baselines on two platforms
+
+The required baselines (job 01: base model, prompt p0, penalty 1.1, 64 and 128 tokens; jobs 02+03: unmodified
+starter GRPO, 150 steps, seed 42, eval at 64 and 128) can run on Burst (A100, bf16) and on Kaggle (T4, fp16:
+`launch.sh base_eval`, `launch.sh starter_grpo`). When both exist we keep both: Kaggle results live under
+`results/kaggle/<key>/repo/results/`, Burst results under `results/`, and every `stats.json` / `SUMMARY.md` row
+records the GPU, since bf16 vs fp16 can change a few greedy outputs.
+
 ## Seeds and determinism
 
 - Training: seed 42 (`transformers.set_seed` + `GRPOConfig(seed=42)` in the starter).

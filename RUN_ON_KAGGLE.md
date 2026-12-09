@@ -13,6 +13,8 @@ bash scripts/kaggle/fetch.sh prompt-screen                # waits, downloads to 
 kaggle kernels logs -f krishjani/dl-p2-grpo-grpo-v1       # live log while running (without -f it is empty until the end)
 # re-evaluate a finished Kaggle run with one inference change (job 30); attaches that run's kernel output
 OUT=val_best_rp10 bash scripts/kaggle/launch.sh eval_run grpo_v1 "--override-repetition-penalty 1.0"
+# rejection sampling + SFT warm start + GRPO (job 21); attaches the rs.from_run kernel output (grpo_v1)
+bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
 # queue several launches, keeping at most MAX_SESSIONS=2 GPU sessions busy, then fetch them all
 bash scripts/kaggle/queue.sh 'bash scripts/kaggle/launch.sh grpo configs/grpo_v2c.yaml' '...'
 ```

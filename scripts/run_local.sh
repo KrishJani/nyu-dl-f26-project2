@@ -17,11 +17,16 @@ mkdir -p logs
 HF_HUB_OFFLINE=0 python -c "from huggingface_hub import snapshot_download as s; s('Qwen/Qwen2.5-0.5B-Instruct')" >/dev/null
 
 job() { echo; echo "##### $1"; bash "scripts/slurm/$1" 2>&1 | tee "logs/${1%.sbatch}_local.out"; return "${PIPESTATUS[0]}"; }
+# Explicit rc: `set -e` does not fire for a failure inside an && list (except its last command),
+# so without this a failing first job would be reported as success.
+rc=0
 case "${1:-}" in
-  base_eval)     job 00_reward_tests.sbatch && job 01_eval_base.sbatch ;;
-  starter_grpo)  job 00_reward_tests.sbatch && job 02_train_starter.sbatch && job 03_eval_starter_adapter.sbatch ;;
-  prompt_screen) job 00_reward_tests.sbatch && job 10_prompt_screen.sbatch ;;
-  grpo)          job 00_reward_tests.sbatch && job 20_train_grpo.sbatch ;;
+  base_eval)     job 00_reward_tests.sbatch && job 01_eval_base.sbatch || rc=$? ;;
+  starter_grpo)  job 00_reward_tests.sbatch && job 02_train_starter.sbatch && job 03_eval_starter_adapter.sbatch || rc=$? ;;
+  prompt_screen) job 00_reward_tests.sbatch && job 10_prompt_screen.sbatch || rc=$? ;;
+  grpo)          job 00_reward_tests.sbatch && job 20_train_grpo.sbatch || rc=$? ;;
   *) echo "usage: $0 base_eval|starter_grpo|prompt_screen|grpo"; exit 2 ;;
 esac
-python src/summarize.py >/dev/null && echo && cat results/SUMMARY.md
+python src/summarize.py >/dev/null && echo && cat results/SUMMARY.md || true
+echo "run_local.sh $1: exit $rc"
+exit $rc

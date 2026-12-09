@@ -42,14 +42,15 @@ def balanced_sample(rows, per_template, seed):
 
 def fmt_table(results):
     tpls = [t for t, _ in TEMPLATES]
-    hdr = ['prompt', 'rep_pen', 'all'] + tpls + ['format_fail', 'truncated', 'mean_tok']
+    hdr = ['prompt', 'rep_pen', 'all'] + tpls + ['format_fail', 'truncated', 'mean_tok', 'mean_tok_correct']
     lines = ['| ' + ' | '.join(hdr) + ' |', '|' + '---|' * len(hdr)]
     pct = lambda x: '' if x is None else f'{x:.0%}'
     for r in results:
         s = r['summary']
         lines.append('| ' + ' | '.join([r['prompt_version'], f"{r['repetition_penalty']}", pct(s['acc']['all'])]
                                        + [pct(s['acc'][t]) for t in tpls]
-                                       + [pct(s['format_fail_rate']), pct(s['truncated_rate']), f"{s['mean_gen_tokens']:.1f}"]) + ' |')
+                                       + [pct(s['format_fail_rate']), pct(s['truncated_rate']), f"{s['mean_gen_tokens']:.1f}",
+                                          '' if s['mean_gen_tokens_correct'] is None else f"{s['mean_gen_tokens_correct']:.1f}"]) + ' |')
     return '\n'.join(lines)
 
 
@@ -98,7 +99,8 @@ def main():
     table = fmt_table(results)
     text = (f'# Prompt screen (base model, {len(rows)} train rows, {a.per_template}/template, seed {a.seed}, '
             f'greedy, max_new_tokens {a.max_new_tokens}, batch {a.batch})\n\n'
-            'Accuracy per template. format_fail = invalid parse without truncation; truncated = hit max tokens.\n\n'
+            'Accuracy per template. format_fail = invalid parse without truncation; truncated = hit max tokens; '
+            'mean_tok_correct = mean generated tokens over correct answers (max is in stats.json).\n\n'
             + table + '\n')
     (a.out_dir / 'summary.md').write_text(text)
     (a.out_dir / 'stats.json').write_text(json.dumps({

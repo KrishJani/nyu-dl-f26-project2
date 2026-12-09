@@ -2,6 +2,9 @@
 # Run an experiment on a Kaggle GPU (T4) from this machine, no UI clicks.
 #   bash scripts/kaggle/launch.sh base_eval | starter_grpo | prompt_screen
 #   bash scripts/kaggle/launch.sh grpo configs/grpo_v1.yaml ["--set grpo.learning_rate=5e-5 --set name=x"]
+#   OUT=val_best_rp10 bash scripts/kaggle/launch.sh eval_run grpo_v1 "--override-repetition-penalty 1.0"
+#     re-evaluates a finished Kaggle run (job 30): attaches that run's kernel output (dl-p2-grpo-<run>,
+#     override with SOURCE_KERNEL=<slug>) as input and writes results/<run>/$OUT
 # 1. refuses uncommitted changes (the commit hash identifies the code that runs)
 # 2. uploads src/, starter/ (no CSVs), scripts/, configs/, requirements.txt as a new version of the
 #    PRIVATE dataset <user>/dl-p2-code (commit hash in the version notes) and waits until it is ready
@@ -10,12 +13,15 @@
 # Then: bash scripts/kaggle/fetch.sh <key>   (key is printed at the end)
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$REPO"
-EXP="${1:?usage: launch.sh <base_eval|starter_grpo|prompt_screen|grpo> [config] [extra_args]}"
+EXP="${1:?usage: launch.sh <base_eval|starter_grpo|prompt_screen|grpo|eval_run> [config|run] [extra_args]}"
 CONFIG="${2:-}"; EXTRA_ARGS="${3:-}"
 COMP=nyu-dl-f26-project-2
 ACCELERATOR="${ACCELERATOR:-NvidiaTeslaT4}"
 SESSION_HOURS="${SESSION_HOURS:-11.5}"
+FROM_RUN=""; OUT="${OUT:-}"; KERNEL_SOURCES=""
 case "$EXP" in base_eval|starter_grpo|prompt_screen) ;; grpo) [[ -n "$CONFIG" ]] || { echo "grpo needs a config"; exit 2; } ;;
+  eval_run) [[ -n "$CONFIG" && -n "$OUT" ]] || { echo "usage: OUT=<subdir> launch.sh eval_run <run_name> \"<eval.py args>\""; exit 2; }
+            FROM_RUN="$CONFIG"; CONFIG="" ;;
   *) echo "unknown experiment $EXP"; exit 2 ;; esac
 
 KUSER=$(kaggle config view 2>/dev/null | sed -n 's/^- username: *//p')   # only the username line is read
@@ -28,6 +34,10 @@ KEY="${EXP//_/-}"
 if [[ "$EXP" == grpo ]]; then
   NAME=$(sed -n 's/^name: *\([^ #]*\).*/\1/p' "$CONFIG"); [[ "$EXTRA_ARGS" =~ name=([^ ]+) ]] && NAME="${BASH_REMATCH[1]}"
   KEY="grpo-${NAME//_/-}"
+fi
+if [[ "$EXP" == eval_run ]]; then
+  KEY="eval-${FROM_RUN//_/-}-${OUT//_/-}"
+  KERNEL_SOURCES="\"$KUSER/${SOURCE_KERNEL:-dl-p2-grpo-${FROM_RUN//_/-}}\""
 fi
 SLUG="dl-p2-$KEY"
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/dl-p2-launch.XXXXXX")
@@ -64,7 +74,7 @@ python3 - "$STAGE/kernel/runner.py" <<PY
 import json, sys
 src = open('scripts/kaggle/runner.py').read()
 settings = {'experiment': '$EXP', 'config': '$CONFIG', 'extra_args': '''$EXTRA_ARGS''', 'commit': '$COMMIT',
-            'session_hours': float('$SESSION_HOURS')}
+            'session_hours': float('$SESSION_HOURS'), 'from_run': '$FROM_RUN', 'out': '$OUT'}
 assert 'SETTINGS = {}' in src
 open(sys.argv[1], 'w').write(src.replace('SETTINGS = {}', 'SETTINGS = ' + json.dumps(settings), 1))
 PY
@@ -72,7 +82,7 @@ cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
 {"id": "$KUSER/$SLUG", "title": "$SLUG", "code_file": "runner.py", "language": "python",
  "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true,
  "dataset_sources": ["$KUSER/dl-p2-code"], "competition_sources": ["$COMP"],
- "kernel_sources": [], "model_sources": []}
+ "kernel_sources": [$KERNEL_SOURCES], "model_sources": []}
 JSON
 kaggle kernels push -p "$STAGE/kernel" --accelerator "$ACCELERATOR"
 mkdir -p results/kaggle

@@ -120,9 +120,11 @@ multiplication first, one `a op b = c` per line, split a two-digit multiplier in
 `FINAL: <answer>`). `p5` is `p4` preceded by two fixed few-shot user/assistant turns (`(43 - 17) * 6` and
 `23 * 14 - 37`, identical for every question; neither expression appears in the data). `p6`/`p7` are `p4`/`p5`
 without backticks in the instruction (backticks made the model put its answer in a code block, which breaks the
-parser). Training and inference must use the same version.
+parser). `p8` is `p7` with the second example replaced by `67 * 38 - 24` (`67 * 30 = 2010`, `67 * 8 = 536`, ...),
+which shows multiplying by a tens number with digit > 1; it's not in any data split (checked). Training and
+inference must use the same version.
 
-**Prompt screen** (job 10): base model only, every prompt version × greedy `repetition_penalty` ∈ {1.1 (Qwen/starter
+**Prompt screen** (job 10; `PROMPTS="p7 p8"` screens a subset into `results/prompt_screen_p7_p8`): base model only, every prompt version × greedy `repetition_penalty` ∈ {1.1 (Qwen/starter
 default), 1.0}, 128 tokens (p0–p7, 16 configurations). It runs on a fixed balanced sample of 300 **train** rows (50 per template, seed 0) and
 reports accuracy per template, the format-failure rate (invalid parse without truncation), the truncation rate,
 mean tokens, and mean tokens on correct answers (max in `stats.json`), to check that correct working fits in 128.
@@ -213,6 +215,23 @@ records the GPU, since bf16 vs fp16 can change a few greedy outputs.
   that run's `stats.json`.
 - BF16 on Ampere+ GPUs, FP16 on V100/T4 (starter rule). Results can differ slightly between GPU types, so
   `stats.json` records the GPU.
+
+## Diagnostics: paired comparison and step-level errors
+
+- `src/compare_runs.py A.csv B.csv --gold data/validation.csv`: paired comparison of two runs on the same
+  questions: fixed / broken per difficulty and template, exact McNemar p-value on the discordant pairs.
+- `src/analyze_steps.py predictions.jsonl --template 'NN*NN-NN'`: for each wrong answer, the first written step
+  (`x = y`, chained lines included) whose arithmetic is wrong, labelled mult / sub / add / chain / no_steps.
+  Analysis only: Python checks the model's written steps after the fact; it's never used to make predictions.
+  Tested by `tests/test_analyze_steps.py` (job 00).
+
+## Credits for ideas
+
+Three ideas come from a friend's public repository, **github.com/NeelGaji/qwen-arith-grpo**. We wrote our own
+implementations and copied no code:
+- prompt **p8** (p7 with the worked example `67 * 38 - 24`, which multiplies by a tens number with digit > 1);
+- the paired **McNemar** comparison of two runs (`src/compare_runs.py`);
+- **step-level error labels** for wrong answers (`src/analyze_steps.py`).
 
 ## Use of AI coding assistants
 

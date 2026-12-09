@@ -64,11 +64,19 @@ FEW_SHOT = [
     ('23 * 14 - 37', '23 * 10 = 230\n23 * 4 = 92\n230 + 92 = 322\n322 - 37 = 285\nFINAL: 285'),
 ]
 
+# p8: second example multiplies by a tens digit > 1 (67 * 30), so the split into tens and ones is shown with a
+# non-trivial tens product. Idea from github.com/NeelGaji/qwen-arith-grpo (see README); none of the example
+# expressions occur in train/validation/test (checked when p8 was added).
+FEW_SHOT_P8 = [
+    FEW_SHOT[0],
+    ('67 * 38 - 24', '67 * 30 = 2010\n67 * 8 = 536\n2010 + 536 = 2546\n2546 - 24 = 2522\nFINAL: 2522'),
+]
 
-def few_shot(turn, expression):
+
+def few_shot(turn, expression, examples=FEW_SHOT):
     """`turn` (p4 or p6) for each fixed example + its fixed answer, then `turn` for the real question."""
     shots = []
-    for q, ans in FEW_SHOT:
+    for q, ans in examples:
         shots += turn(q) + [{'role': 'assistant', 'content': ans}]
     return shots + turn(expression)
 
@@ -89,7 +97,12 @@ def p7(expression):
     return few_shot(p6, expression)
 
 
-PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5, 'p6': p6, 'p7': p7}
+def p8(expression):
+    """p7 with the second worked example 67 * 38 - 24 (tens digit > 1) instead of 23 * 14 - 37."""
+    return few_shot(p6, expression, FEW_SHOT_P8)
+
+
+PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5, 'p6': p6, 'p7': p7, 'p8': p8}
 ALIASES = {'v0': 'p0'}  # v0 = name used by the first baseline jobs
 
 

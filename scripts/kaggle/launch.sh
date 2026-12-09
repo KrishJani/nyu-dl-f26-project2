@@ -6,6 +6,7 @@
 #     re-evaluates a finished Kaggle run (job 30): attaches that run's kernel output (dl-p2-grpo-<run>,
 #     override with SOURCE_KERNEL=<slug>) as input and writes results/<run>/$OUT
 #   bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
+#   PROMPTS="p7 p8" bash scripts/kaggle/launch.sh prompt_screen      # subset screen, key prompt-screen-p7-p8
 #     job 21 (rejection sampling + SFT + GRPO); attaches the kernel output of the config's rs.from_run
 # 1. refuses uncommitted changes (the commit hash identifies the code that runs)
 # 2. uploads src/, starter/ (no CSVs), scripts/, configs/, tests/, requirements.txt as a new version of the
@@ -20,7 +21,7 @@ CONFIG="${2:-}"; EXTRA_ARGS="${3:-}"
 COMP=nyu-dl-f26-project-2
 ACCELERATOR="${ACCELERATOR:-NvidiaTeslaT4}"
 SESSION_HOURS="${SESSION_HOURS:-11.5}"
-FROM_RUN=""; OUT="${OUT:-}"; KERNEL_SOURCES=""
+FROM_RUN=""; OUT="${OUT:-}"; KERNEL_SOURCES=""; PROMPTS="${PROMPTS:-}"
 case "$EXP" in base_eval|starter_grpo|prompt_screen) ;; grpo|rs_grpo) [[ -n "$CONFIG" ]] || { echo "$EXP needs a config"; exit 2; } ;;
   eval_run) [[ -n "$CONFIG" && -n "$OUT" ]] || { echo "usage: OUT=<subdir> launch.sh eval_run <run_name> \"<eval.py args>\""; exit 2; }
             FROM_RUN="$CONFIG"; CONFIG="" ;;
@@ -41,6 +42,7 @@ if [[ "$EXP" == rs_grpo ]]; then   # the sampler run (rs.from_run) comes from it
   FROM_RUN=$(sed -n 's/^  from_run: *results\/\([^ #]*\).*/\1/p' "$CONFIG")
   [[ -n "$FROM_RUN" ]] || { echo "no 'rs.from_run: results/<run>' in $CONFIG"; exit 2; }
 fi
+[[ "$EXP" == prompt_screen && -n "$PROMPTS" ]] && KEY="prompt-screen-${PROMPTS// /-}"
 [[ "$EXP" == eval_run ]] && KEY="eval-${FROM_RUN//_/-}-${OUT//_/-}"
 [[ -n "$FROM_RUN" ]] && KERNEL_SOURCES="\"$KUSER/${SOURCE_KERNEL:-dl-p2-grpo-${FROM_RUN//_/-}}\""
 SLUG="dl-p2-$KEY"
@@ -78,7 +80,7 @@ python3 - "$STAGE/kernel/runner.py" <<PY
 import json, sys
 src = open('scripts/kaggle/runner.py').read()
 settings = {'experiment': '$EXP', 'config': '$CONFIG', 'extra_args': '''$EXTRA_ARGS''', 'commit': '$COMMIT',
-            'session_hours': float('$SESSION_HOURS'), 'from_run': '$FROM_RUN', 'out': '$OUT'}
+            'session_hours': float('$SESSION_HOURS'), 'from_run': '$FROM_RUN', 'out': '$OUT', 'prompts': '$PROMPTS'}
 assert 'SETTINGS = {}' in src
 open(sys.argv[1], 'w').write(src.replace('SETTINGS = {}', 'SETTINGS = ' + json.dumps(settings), 1))
 PY

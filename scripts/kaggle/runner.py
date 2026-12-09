@@ -114,12 +114,12 @@ def main():
         'transformers.__version__, trl.__version__, peft.__version__); '
         'assert cc in torch.cuda.get_arch_list(), f"no kernels for {cc}"'])
 
-    extra_env = {}
+    extra_env = {'PROMPTS': SETTINGS['prompts']} if SETTINGS.get('prompts') else {}
     if SETTINGS.get('from_run'):   # eval_run, rs_grpo: a finished run from an attached kernel output
         stage('from_run')
         run_dir = stage_from_run(SETTINGS['from_run'])
         if SETTINGS['experiment'] == 'eval_run':
-            extra_env = dict(FROM_RUN=run_dir, OUT=SETTINGS['out'], EVAL_EXTRA=SETTINGS.get('extra_args', ''))
+            extra_env |= dict(FROM_RUN=run_dir, OUT=SETTINGS['out'], EVAL_EXTRA=SETTINGS.get('extra_args', ''))
 
     stage('run ' + SETTINGS['experiment'])
     left = int(SETTINGS.get('session_hours', 11.5) * 3600 - (time.time() - T0))

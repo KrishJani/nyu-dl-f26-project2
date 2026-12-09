@@ -351,7 +351,7 @@ def main():
     trainer.save_model(str(out / 'adapter'))
     tok.save_pretrained(str(out / 'adapter'))
     vals = [h for h in trainer.state.log_history if 'val/all' in h]
-    best = max(vals, key=lambda h: h['val/all']) if vals else {}
+    best = max(vals, key=lambda h: (h['val/all'], h['step'])) if vals else {}  # ties -> later step
     stats = {'trainable_parameters': n, 'seconds_this_session': seconds, 'resumed_from': last_ckpt,
              'peak_allocated_gib': torch.cuda.max_memory_allocated() / 2**30 if a.device == 'cuda' else None,
              'gpu': torch.cuda.get_device_name() if a.device == 'cuda' else 'cpu',
@@ -360,7 +360,7 @@ def main():
              'inference_repetition_penalty': cfg['eval']['repetition_penalty'],
              'final_val': vals[-1] if vals else None,
              'best_val_step': best.get('step'), 'best_val_all': best.get('val/all'),
-             'best_adapter': str(out / 'adapters' / f"step_{best['step']:05d}") if best else None}
+             'best_adapter': f"adapters/step_{best['step']:05d}" if best else None}  # relative to the run dir
     (out / 'stats.json').write_text(json.dumps(stats, indent=2))
     print(json.dumps(stats, indent=2))
 

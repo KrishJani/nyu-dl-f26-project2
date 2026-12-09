@@ -3,6 +3,9 @@
 # Sourced by every script in scripts/env and scripts/slurm.
 # ---------------------------------------------------------------------------
 
+# Some containers (e.g. Kaggle) don't set USER; everything below uses it.
+export USER="${USER:-$(id -un 2>/dev/null || echo user)}"
+
 # SLURM
 export SLURM_ACCOUNT="cs_gy_6923-2026fa"
 export GPU_PARTITION="c12m85-a100-1"     # 12 CPU, 85 GB RAM, 1x A100

@@ -53,7 +53,7 @@ The kernel (`scripts/kaggle/runner.py`):
    |---|---|---|
    | `base_eval` | 00 reward tests, 01 base model on validation @64 and @128 tokens + starter cross-check | ~15–30 min |
    | `starter_grpo` | 00, 02 starter GRPO (150 steps, seed 42, unchanged), 03 its eval @64/@128 | ~1.5–3 h |
-   | `prompt_screen` | 00, 10 prompt screen (p0–p3 × repetition penalty 1.1/1.0, 300 train rows) | ~1–2 h |
+   | `prompt_screen` | 00, 10 prompt screen (p0–p7 × repetition penalty 1.1/1.0 = 16 configs, 300 train rows) | ~1–2 h |
    | `grpo` | 00, 20 train from `CONFIG` (+ `EXTRA_ARGS`), validation eval, test predictions | long: see below |
 
 2. Use *Run All* in the editor, or *Save Version → Save & Run All (Commit)* to run in the background (you can close

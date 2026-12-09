@@ -36,7 +36,7 @@ scripts/
   slurm/submit_all.sh   submits the given jobs as a dependency chain
 results/      one folder per run (see below)
 logs/         SLURM stdout, logs/<jobname>_<jobid>.out (not in git)
-notebooks/    exploration only
+notebooks/    kaggle_runner.ipynb (Kaggle backup runner, see RUN_ON_KAGGLE.md); exploration only otherwise
 ```
 
 ## Versions
@@ -62,6 +62,13 @@ bash scripts/slurm/submit_all.sh   # the 4-job chain below
 Container: `cuda12.6.3-cudnn9.5.1-ubuntu22.04.5.sif` with the overlay `/scratch/$USER/overlays/dl-p2.ext3`.
 The overlay is mounted read-only in jobs and never with `--fakeroot`. Jobs run with `HF_HUB_OFFLINE=1`, `--requeue`
 and A100 GPUs (BF16).
+
+## Kaggle Notebooks backup
+
+When the Burst queue is busy, `notebooks/kaggle_runner.ipynb` runs the same experiments (`base_eval`,
+`starter_grpo`, `prompt_screen`, `grpo`) on one Kaggle T4/P100 in FP16. It uses `scripts/run_local.sh`, which runs
+the same job scripts without SLURM or Singularity, so results come out in the same format.
+Instructions: **[RUN_ON_KAGGLE.md](RUN_ON_KAGGLE.md)**.
 
 ## Reproduce the official baseline and our analysis
 

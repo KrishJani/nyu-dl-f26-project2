@@ -35,16 +35,25 @@ requeue_or_fail() {  # REASON
   if [[ -n "${SLURM_JOB_ID:-}" && ${SLURM_RESTART_COUNT:-0} -lt $MAX_REQUEUES ]]; then
     echo "$1; requeueing job $SLURM_JOB_ID"; scontrol requeue "$SLURM_JOB_ID"; exit 0
   fi
+  if [[ -z "${SLURM_JOB_ID:-}" ]]; then
+    echo "$1; not under SLURM: rerun the same command (Kaggle: RESUME_DIR) to continue."; exit 3
+  fi
   echo "$1; MAX_REQUEUES=$MAX_REQUEUES reached. Resubmit the same command to continue."; exit 3
 }
-minutes_left() {  # squeue %L: [D-]HH:MM:SS | MM:SS ; prints minutes (large if unknown)
-  local l; l=$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %L 2>/dev/null || true)
-  [[ "$l" =~ ^(([0-9]+)-)?(([0-9]+):)?([0-9]+):([0-9]+)$ ]] || { echo 100000; return; }
+START_EPOCH=$(date +%s); BUDGET="${JOB_TIME_LEFT:-}"   # budget given by a non-SLURM caller (Kaggle)
+to_minutes() {  # [D-]HH:MM:SS | MM:SS -> minutes, or empty
+  [[ "$1" =~ ^(([0-9]+)-)?(([0-9]+):)?([0-9]+):([0-9]+)$ ]] || return 0
   echo $(( ${BASH_REMATCH[2]:-0}*1440 + 10#${BASH_REMATCH[4]:-0}*60 + 10#${BASH_REMATCH[5]} ))
+}
+minutes_left() {  # from squeue on SLURM; else from the caller's budget minus elapsed; else "plenty"
+  local m; m=$(to_minutes "$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %L 2>/dev/null || true)")
+  [[ -z "$m" && -n "$BUDGET" ]] && m=$(( $(to_minutes "$BUDGET") - ($(date +%s) - START_EPOCH) / 60 ))
+  echo "${m:-100000}"
 }
 
 # ---- 1. train (resumes automatically; finishes instantly if already done)
-export JOB_TIME_LEFT=$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %L 2>/dev/null || true)
+# (Outside SLURM, e.g. Kaggle, the caller may set JOB_TIME_LEFT itself.)
+export JOB_TIME_LEFT="${JOB_TIME_LEFT:-$(squeue -h -j "${SLURM_JOB_ID:-0}" -o %L 2>/dev/null || true)}"
 rc=0
 # shellcheck disable=SC2086  # EXTRA_ARGS is intentionally word-split
 RUN_STEP_APPEND=1 run_step "$NAME" train python src/train_grpo.py --config "$CONFIG" ${EXTRA_ARGS:-} || rc=$?

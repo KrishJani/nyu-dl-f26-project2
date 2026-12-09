@@ -1,0 +1,69 @@
+{
+  "data": "data/validation.csv",
+  "adapter": "results/grpo_v1/adapters/step_00350",
+  "max_new_tokens": 128,
+  "prompt_version": "p7",
+  "batch": 8,
+  "from_run": "results/grpo_v1",
+  "select": "best",
+  "selected_step": 350,
+  "repetition_penalty": 1.1,
+  "n_rows": 300,
+  "accuracy": {
+    "all": {
+      "acc": 0.94,
+      "n": 300
+    },
+    "easy": {
+      "acc": 1.0,
+      "n": 100
+    },
+    "medium": {
+      "acc": 0.96,
+      "n": 100
+    },
+    "hard": {
+      "acc": 0.86,
+      "n": 100
+    }
+  },
+  "accuracy_by_template": {
+    "NN+NN": 1.0,
+    "NN-NN": 1.0,
+    "NN*N": 0.94,
+    "NN+N*N": 0.98,
+    "(NN-NN)*N": 0.98,
+    "NN*NN-NN": 0.74
+  },
+  "invalid_rate": 0.0,
+  "format_fail_rate": 0.0,
+  "truncated_rate": 0.0,
+  "mean_gen_tokens": 21.2,
+  "lora_parameters": 946176,
+  "device": "cuda",
+  "dtype": "float16",
+  "gpu": "Tesla T4",
+  "peak_allocated_gib": 1.052121639251709,
+  "generation_seconds": 91.94271674099991,
+  "total_seconds": 94.35657831499975,
+  "generation_config": {
+    "do_sample": true,
+    "temperature": 0.7,
+    "top_k": 20,
+    "top_p": 0.8,
+    "repetition_penalty": 1.1,
+    "pad_token_id": 151643,
+    "eos_token_id": [
+      151645,
+      151643
+    ]
+  },
+  "versions": {
+    "python": "3.11.18",
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "transformers": "4.52.4",
+    "peft": "0.15.2"
+  },
+  "seed": 0
+}

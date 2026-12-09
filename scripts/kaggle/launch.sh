@@ -29,7 +29,8 @@ case "$EXP" in base_eval|starter_grpo|prompt_screen) ;; grpo|rs_grpo) [[ -n "$CO
 
 KUSER=$(kaggle config view 2>/dev/null | sed -n 's/^- username: *//p')   # only the username line is read
 [[ -n "$KUSER" ]] || { echo "Kaggle CLI not authenticated (see RUN_ON_KAGGLE.md)"; exit 1; }
-[[ -z "$(git status --porcelain)" ]] || { echo "Uncommitted changes: commit first so the run is identified by its hash."; git status --short; exit 1; }
+# results/ is excluded: downloaded outputs (fetch.sh) must not block the next launch; the code dirs are checked.
+[[ -z "$(git status --porcelain -- . ':!results')" ]] || { echo "Uncommitted changes: commit first so the run is identified by its hash."; git status --short -- . ':!results'; exit 1; }
 COMMIT=$(git rev-parse --short HEAD)
 
 # key / kernel slug: hyphens only (Kaggle derives the slug from the title)

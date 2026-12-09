@@ -121,8 +121,12 @@ multiplication first, one `a op b = c` per line, split a two-digit multiplier in
 `23 * 14 - 37`, identical for every question; neither expression appears in the data). `p6`/`p7` are `p4`/`p5`
 without backticks in the instruction (backticks made the model put its answer in a code block, which breaks the
 parser). `p8` is `p7` with the second example replaced by `67 * 38 - 24` (`67 * 30 = 2010`, `67 * 8 = 536`, ...),
-which shows multiplying by a tens number with digit > 1; it's not in any data split (checked). Training and
-inference must use the same version.
+which shows multiplying by a tens number with digit > 1; it's not in any data split (checked). `p9` is a single
+user message (no few-shot turns, no extra system prompt): rules for the order of operations and for splitting a
+2-digit x 2-digit product into tens and ones, one worked example `67 * 38 - 24` with the split on one chained
+line (`67 * 38 = 67 * 30 + 67 * 8 = 2010 + 536 = 2546`; checked, not in any split), then the question.
+Training and inference must use the same version. Validation logs during training include the `NN*NN-NN` split
+usage (`val_log.csv`: split_rate, acc_with_split, acc_without_split).
 
 **Prompt screen** (job 10; `PROMPTS="p7 p8"` screens a subset into `results/prompt_screen_p7_p8`): base model only, every prompt version × greedy `repetition_penalty` ∈ {1.1 (Qwen/starter
 default), 1.0}, 128 tokens (p0–p7, 16 configurations). It runs on a fixed balanced sample of 300 **train** rows (50 per template, seed 0) and
@@ -240,6 +244,12 @@ implementations and copied no code:
 - prompt **p8** (p7 with the worked example `67 * 38 - 24`, which multiplies by a tens number with digit > 1);
 - the paired **McNemar** comparison of two runs (`src/compare_runs.py`);
 - **step-level error labels** for wrong answers (`src/analyze_steps.py`).
+
+Prompt **p9** and grpo_v6 follow an observation in another team's public experiment log,
+**github.com/matantsafrir/dl-project2-grpo** (`EXPERIMENTS.md`): rules plus ONE worked example inside a single user
+message, with the tens/ones split written as one chained line, led the model to use the split and to train
+past the plateau that multi-turn few-shot prompts reached, and untrained accuracy did not predict trained
+accuracy. p9's wording is our own; no text or code was copied.
 
 ## Use of AI coding assistants
 

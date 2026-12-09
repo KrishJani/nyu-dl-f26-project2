@@ -18,7 +18,8 @@ Outputs in <output_dir>:
   adapters/step_*/     LoRA snapshot at every validation eval (for model selection)
   adapter/             final adapter
   train_log.csv        per-step reward, reward_std, frac_reward_zero_std, lengths, loss, lr ...
-  val_log.csv          per-eval greedy validation accuracy: overall / difficulty / template
+  val_log.csv          per-eval greedy validation accuracy: overall / difficulty / template, and NN*NN-NN
+                       tens/ones split usage (split_rate, acc_with_split, acc_without_split; src/split_detect.py)
   val_step_*.jsonl     completions of each validation eval
   reward.svg           reward + zero-variance fraction + validation accuracy curves
   stats.json           params, time, peak memory, GPU, best validation step
@@ -49,6 +50,7 @@ from common import DATA, DIFFICULTIES, PARAM_CAP, REPO
 from inference import generate_records, load_base, lora_param_count, summarize
 from prompts import build_messages, versions
 from rewards import make_reward
+from split_detect import split_report
 from svgplot import moving_average, write_svg
 
 STOPPED_EARLY = 3
@@ -158,6 +160,9 @@ def make_callbacks(cfg, tok, val_rows, out, device):
                      'val/invalid_rate': s['invalid_rate'], 'val/format_fail_rate': s['format_fail_rate'],
                      'val/truncated_rate': s['truncated_rate'], 'val/mean_gen_tokens': s['mean_gen_tokens'],
                      'val/seconds': time.monotonic() - t0}
+            sp = split_report(recs)   # NN*NN-NN tens/ones split usage (regex on the text; diagnostics only)
+            entry.update({'val/split_rate': sp['split_rate'], 'val/split_n': sp['n'],
+                          'val/acc_with_split': sp['acc_with_split'], 'val/acc_without_split': sp['acc_without_split']})
             state.log_history.append(entry)  # saved with the next checkpoint
             with open(out / f'val_step_{state.global_step:05d}.jsonl', 'w') as f:
                 for r in recs:
@@ -165,7 +170,8 @@ def make_callbacks(cfg, tok, val_rows, out, device):
             model.save_pretrained(str(out / 'adapters' / f'step_{state.global_step:05d}'))
             print(f"[val] step {state.global_step}: all={s['acc']['all']:.1%} "
                   + ' '.join(f"{k}={s['acc'][k]:.0%}" for k in DIFFICULTIES)
-                  + f" | invalid={s['invalid_rate']:.1%} trunc={s['truncated_rate']:.1%} tok={s['mean_gen_tokens']:.1f}",
+                  + f" | invalid={s['invalid_rate']:.1%} trunc={s['truncated_rate']:.1%} tok={s['mean_gen_tokens']:.1f}"
+                  + (f" | NN*NN-NN split={sp['split_rate']:.0%}" if sp['split_rate'] is not None else ''),
                   flush=True)
             dump_logs(state, out)
 

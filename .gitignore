@@ -1,0 +1,23 @@
+# Kaggle competition data: never commit (unzip project2_data.zip into data/ instead)
+*.csv
+!results/**/*.csv
+*.zip
+nyu-dl-f26-project-2*
+data/*
+!data/README.md
+
+# Python / notebooks / OS
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# HPC
+logs/
+*.ext3
+*.ext3.gz
+*.sif
+
+# trainer checkpoints/optimizer state if ever enabled (adapters themselves are small and kept)
+results/**/checkpoint-*/
+results/**/*.pt

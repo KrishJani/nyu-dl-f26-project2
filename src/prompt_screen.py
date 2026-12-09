@@ -8,7 +8,9 @@ Outputs in --out-dir:
   sample_ids.txt                 the exact train ids screened
   completions/<pv>_rp<x>.jsonl   every completion (same fields as eval.py's jsonl)
   stats.json                     all numbers (committed)
-  summary.md                     the table (also printed)
+  summary.md                     the tables (also printed): accuracy per template, and for NN*NN-NN the
+                                 tens/ones split usage + accuracy with vs without it (src/split_detect.py:
+                                 regex on the text; rows whose factors are tens multiples are excluded)
 
   python src/prompt_screen.py --out-dir results/prompt_screen
 """
@@ -26,6 +28,7 @@ from analyze import TEMPLATES, template_of
 from common import DATA
 from inference import generate_records, load_base, set_determinism, summarize
 from prompts import PROMPTS
+from split_detect import split_report
 
 
 def balanced_sample(rows, per_template, seed):
@@ -51,6 +54,17 @@ def fmt_table(results):
                                        + [pct(s['acc'][t]) for t in tpls]
                                        + [pct(s['format_fail_rate']), pct(s['truncated_rate']), f"{s['mean_gen_tokens']:.1f}",
                                           '' if s['mean_gen_tokens_correct'] is None else f"{s['mean_gen_tokens_correct']:.1f}"]) + ' |')
+    return '\n'.join(lines)
+
+
+def fmt_split_table(results):
+    pct = lambda x: '' if x is None else f'{x:.0%}'
+    lines = ['| prompt | rep_pen | NN*NN-NN rows (split applicable) | split used | acc WITH split | acc WITHOUT split |',
+             '|---|---|---|---|---|---|']
+    for r in results:
+        s = r['split']
+        lines.append(f"| {r['prompt_version']} | {r['repetition_penalty']} | {s['n']} | {s['n_split']} ({pct(s['split_rate'])}) | "
+                     f"{pct(s['acc_with_split'])} (n={s['n_with_split']}) | {pct(s['acc_without_split'])} (n={s['n_without_split']}) |")
     return '\n'.join(lines)
 
 
@@ -91,6 +105,7 @@ def main():
                     f.write(json.dumps(r) + '\n')
             s = summarize(recs)
             results.append({'prompt_version': pv, 'repetition_penalty': rp, 'summary': s, 'seconds': secs,
+                            'split': split_report(recs),
                             'mean_prompt_tokens': sum(r['prompt_tokens'] for r in recs) / len(recs),
                             'peak_allocated_gib': torch.cuda.max_memory_allocated() / 2**30 if a.device == 'cuda' else None})
             print(f"{pv} rp={rp}: all={s['acc']['all']:.1%} format_fail={s['format_fail_rate']:.1%} "
@@ -101,7 +116,9 @@ def main():
             f'greedy, max_new_tokens {a.max_new_tokens}, batch {a.batch})\n\n'
             'Accuracy per template. format_fail = invalid parse without truncation; truncated = hit max tokens; '
             'mean_tok_correct = mean generated tokens over correct answers (max is in stats.json).\n\n'
-            + table + '\n')
+            + table + '\n\n## NN*NN-NN: tens/ones split (regex on the completion text)\n\n'
+            + 'split used = a tens-multiple product step (`a * 30 =`) followed by an addition. Rows whose factors '
+            + 'are tens multiples (no split needed) are excluded.\n\n' + fmt_split_table(results) + '\n')
     (a.out_dir / 'summary.md').write_text(text)
     (a.out_dir / 'stats.json').write_text(json.dumps({
         'data': str(a.data), 'n_rows': len(rows), 'per_template': a.per_template, 'seed': a.seed,

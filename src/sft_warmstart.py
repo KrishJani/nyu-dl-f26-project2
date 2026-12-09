@@ -11,7 +11,8 @@ target = completion + <|im_end|>, loss on the target tokens only. The resulting 
 
 Config keys (sft: section): output_dir, data (rs.jsonl; default <rs.out_dir>/rs.jsonl), learning_rate,
 epochs, batch_size, gradient_accumulation_steps, lr_scheduler_type, warmup_ratio, max_grad_norm,
-max_per_question (cap on kept completions per question; null = all).
+max_per_question (cap on kept completions per question; null = all), prompt_distillation (allow completions
+sampled with a different prompt than the run's prompt_version; the SFT prompt is always the run's).
 Outputs in sft.output_dir: adapter/, train_log.csv, stats.json, val/ (eval.py output + analysis.md).
 """
 import inference  # noqa: F401  (sets CUBLAS_WORKSPACE_CONFIG before torch loads)
@@ -75,7 +76,12 @@ def main():
     out = REPO / sc['output_dir']
     rs_path = REPO / (sc.get('data') or f"{cfg['rs']['out_dir']}/rs.jsonl")
     rs_stats = json.loads((rs_path.parent / 'stats.json').read_text())
-    assert rs_stats['prompt_version'] == pv, f"rs.jsonl was sampled with {rs_stats['prompt_version']}, config uses {pv}"
+    if rs_stats['prompt_version'] != pv:
+        # Prompt distillation: completions sampled with one prompt (e.g. base model + p8) are trained under the
+        # run's prompt (e.g. p7), so the fixed train/inference prompt stays the run's. Must be asked for explicitly.
+        assert sc.get('prompt_distillation'), (f"rs.jsonl was sampled with {rs_stats['prompt_version']} but the run "
+                                               f"uses {pv}: set sft.prompt_distillation: true to train on it anyway")
+        print(f"Prompt distillation: sampled with {rs_stats['prompt_version']}, SFT/GRPO/inference use {pv}")
     out.mkdir(parents=True, exist_ok=True)
     (out / 'sft_config.json').write_text(json.dumps({'sft': sc, 'lora': lc, 'prompt_version': pv, 'seed': seed,
                                                      'rs': str(rs_path), 'rs_stats': rs_stats}, indent=2))
@@ -123,6 +129,7 @@ def main():
              'questions_used': n_q_used, 'steps': trainer.state.global_step, 'epochs': args.num_train_epochs,
              'first_loss': logs[0]['loss'] if logs else None, 'last_loss': logs[-1]['loss'] if logs else None,
              'seed': seed, 'prompt_version': pv, 'rs': str(rs_path.relative_to(REPO)),
+             'sampled_with': {k: rs_stats.get(k) for k in ('source', 'prompt_version', 'adapter', 'require_split')},
              'peak_allocated_gib': torch.cuda.max_memory_allocated() / 2**30 if a.device == 'cuda' else None,
              'gpu': torch.cuda.get_device_name() if a.device == 'cuda' else 'cpu', 'seconds': time.monotonic() - t0}
     (out / 'stats.json').write_text(json.dumps(stats, indent=2))

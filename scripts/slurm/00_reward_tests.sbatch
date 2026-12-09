@@ -11,4 +11,4 @@
 source scripts/slurm/common.sh
 set -e
 check_inputs
-run_step 00_reward_tests test bash -c 'cd starter && python reward.py && cd .. && python tests/test_rewards.py && python tests/test_analyze_steps.py'
+run_step 00_reward_tests test bash -c 'cd starter && python reward.py && cd .. && python tests/test_rewards.py && python tests/test_analyze_steps.py && python tests/test_split_detect.py'

@@ -1,0 +1,111 @@
+{
+  "data": "/kaggle/working/repo/data/train.csv",
+  "n_rows": 300,
+  "per_template": 50,
+  "seed": 0,
+  "max_new_tokens": 128,
+  "batch": 16,
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "gpu": "Tesla T4",
+  "results": [
+    {
+      "prompt_version": "p9",
+      "repetition_penalty": 1.1,
+      "summary": {
+        "n": 300,
+        "invalid_rate": 0.4,
+        "format_fail_rate": 0.39,
+        "truncated_rate": 0.01,
+        "mean_gen_tokens": 30.163333333333334,
+        "mean_gen_tokens_correct": 32.471014492753625,
+        "max_gen_tokens_correct": 75,
+        "acc": {
+          "all": 0.46,
+          "easy": 0.59,
+          "medium": 0.22,
+          "hard": 0.57,
+          "NN+NN": 0.72,
+          "NN-NN": 0.46,
+          "NN*N": 0.28,
+          "NN+N*N": 0.16,
+          "(NN-NN)*N": 0.38,
+          "NN*NN-NN": 0.76
+        },
+        "n_per": {
+          "easy": 100,
+          "medium": 100,
+          "hard": 100,
+          "NN+NN": 50,
+          "NN-NN": 50,
+          "NN*N": 50,
+          "NN+N*N": 50,
+          "(NN-NN)*N": 50,
+          "NN*NN-NN": 50
+        }
+      },
+      "seconds": 55.427169782999954,
+      "split": {
+        "n": 40,
+        "n_split": 28,
+        "split_rate": 0.7,
+        "acc_with_split": 0.9285714285714286,
+        "n_with_split": 28,
+        "acc_without_split": 0.5833333333333334,
+        "n_without_split": 12,
+        "n_not_applicable": 10
+      },
+      "mean_prompt_tokens": 184.5,
+      "peak_allocated_gib": 1.0972700119018555
+    },
+    {
+      "prompt_version": "p9",
+      "repetition_penalty": 1.0,
+      "summary": {
+        "n": 300,
+        "invalid_rate": 0.27666666666666667,
+        "format_fail_rate": 0.27666666666666667,
+        "truncated_rate": 0.0,
+        "mean_gen_tokens": 26.10333333333333,
+        "mean_gen_tokens_correct": 29.268421052631577,
+        "max_gen_tokens_correct": 63,
+        "acc": {
+          "all": 0.6333333333333333,
+          "easy": 0.59,
+          "medium": 0.46,
+          "hard": 0.85,
+          "NN+NN": 0.72,
+          "NN-NN": 0.46,
+          "NN*N": 0.28,
+          "NN+N*N": 0.64,
+          "(NN-NN)*N": 0.98,
+          "NN*NN-NN": 0.72
+        },
+        "n_per": {
+          "easy": 100,
+          "medium": 100,
+          "hard": 100,
+          "NN+NN": 50,
+          "NN-NN": 50,
+          "NN*N": 50,
+          "NN+N*N": 50,
+          "(NN-NN)*N": 50,
+          "NN*NN-NN": 50
+        }
+      },
+      "seconds": 33.257643065000025,
+      "split": {
+        "n": 40,
+        "n_split": 29,
+        "split_rate": 0.725,
+        "acc_with_split": 0.9310344827586207,
+        "n_with_split": 29,
+        "acc_without_split": 0.2727272727272727,
+        "n_without_split": 11,
+        "n_not_applicable": 10
+      },
+      "mean_prompt_tokens": 184.5,
+      "peak_allocated_gib": 1.0972671508789062
+    }
+  ]
+}

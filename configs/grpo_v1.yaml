@@ -4,7 +4,7 @@ name: grpo_v1                # output goes to results/<name>
 seed: 42
 
 # One fixed template for training AND inference (src/prompts.py). Pick from the prompt screen.
-prompt_version: p1
+prompt_version: p7
 
 lora:
   r: 7
@@ -21,7 +21,7 @@ grpo:                        # keys map 1:1 onto trl 0.18.1 GRPOConfig fields
   temperature: 1.0
   top_p: 1.0
   top_k: null
-  repetition_penalty: 1.0           # sampling penalty during training (TRL default 1.0)
+  repetition_penalty: 1.1           # sampling penalty during training (TRL default 1.0)
   learning_rate: 1.0e-4
   lr_scheduler_type: linear
   warmup_ratio: 0.0
@@ -47,4 +47,4 @@ eval:                               # greedy validation during training (evaluat
   at_start: true
   max_new_tokens: 128
   batch: 8                          # same as eval.py, so numbers are comparable
-  repetition_penalty: null          # null = same as grpo.repetition_penalty (train/inference match)
+  repetition_penalty: 1.1           # validation + test inference; null = same as grpo.repetition_penalty

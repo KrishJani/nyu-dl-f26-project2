@@ -116,11 +116,12 @@ multiplication first, one `a op b = c` per line, split a two-digit multiplier in
 `FINAL: <integer>`). `p2` is `p1` plus a system message with the same rules. `p3` is `p1` plus one worked example
 (`23 * 14 - 37`, which is not in any data split). `p4` is a one-line instruction (steps as `a op b = c`, then
 `FINAL: <answer>`). `p5` is `p4` preceded by two fixed few-shot user/assistant turns (`(43 - 17) * 6` and
-`23 * 14 - 37`, identical for every question; neither expression appears in the data). Training and inference
-must use the same version.
+`23 * 14 - 37`, identical for every question; neither expression appears in the data). `p6`/`p7` are `p4`/`p5`
+without backticks in the instruction (backticks made the model put its answer in a code block, which breaks the
+parser). Training and inference must use the same version.
 
 **Prompt screen** (job 10): base model only, every prompt version × greedy `repetition_penalty` ∈ {1.1 (Qwen/starter
-default), 1.0}, 128 tokens (p0–p5, 12 configurations). It runs on a fixed balanced sample of 300 **train** rows (50 per template, seed 0) and
+default), 1.0}, 128 tokens (p0–p7, 16 configurations). It runs on a fixed balanced sample of 300 **train** rows (50 per template, seed 0) and
 reports accuracy per template, the format-failure rate (invalid parse without truncation), the truncation rate,
 mean tokens, and mean tokens on correct answers (max in `stats.json`), to check that correct working fits in 128.
 

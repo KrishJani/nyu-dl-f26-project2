@@ -6,7 +6,7 @@ Each entry maps expression -> chat messages list.
 
 Note: Qwen2.5's chat template inserts its default system message
 ("You are Qwen, created by Alibaba Cloud...") when no system message is given
-(p0, p1, p3, p4, p5). p2 supplies its own system message instead.
+(p0, p1, p3-p7). p2 supplies its own system message instead.
 """
 from common import reward
 
@@ -65,15 +65,31 @@ FEW_SHOT = [
 ]
 
 
-def p5(expression):
-    """p4 as the final user turn, preceded by the two fixed worked examples as user/assistant turns."""
+def few_shot(turn, expression):
+    """`turn` (p4 or p6) for each fixed example + its fixed answer, then `turn` for the real question."""
     shots = []
     for q, ans in FEW_SHOT:
-        shots += p4(q) + [{'role': 'assistant', 'content': ans}]
-    return shots + p4(expression)
+        shots += turn(q) + [{'role': 'assistant', 'content': ans}]
+    return shots + turn(expression)
 
 
-PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5}
+def p5(expression):
+    """p4 as the final user turn, preceded by the two fixed worked examples as user/assistant turns."""
+    return few_shot(p4, expression)
+
+
+def p6(expression):
+    """p4 without backticks (in p4 they made the model wrap its answer in a code fence after FINAL)."""
+    return [{'role': 'user', 'content': f'Calculate {expression}. Write each step on its own line as a op b = c, '
+                                        'then finish with a line FINAL: <answer>.'}]
+
+
+def p7(expression):
+    """p5 with p6 wording in every user turn (both examples and the real question)."""
+    return few_shot(p6, expression)
+
+
+PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5, 'p6': p6, 'p7': p7}
 ALIASES = {'v0': 'p0'}  # v0 = name used by the first baseline jobs
 
 

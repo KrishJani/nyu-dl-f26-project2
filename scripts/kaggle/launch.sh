@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Run an experiment on a Kaggle GPU (T4) from this machine, no UI clicks.
+#   bash scripts/kaggle/launch.sh base_eval | starter_grpo | prompt_screen
+#   bash scripts/kaggle/launch.sh grpo configs/grpo_v1.yaml ["--set grpo.learning_rate=5e-5 --set name=x"]
+# 1. refuses uncommitted changes (the commit hash identifies the code that runs)
+# 2. uploads src/, starter/ (no CSVs), scripts/, configs/, requirements.txt as a new version of the
+#    PRIVATE dataset <user>/dl-p2-code (commit hash in the version notes) and waits until it is ready
+# 3. pushes a PRIVATE script kernel <user>/dl-p2-<experiment> (GPU T4, internet on, competition data +
+#    code dataset attached) that runs scripts/kaggle/runner.py -> scripts/run_local.sh <experiment>
+# Then: bash scripts/kaggle/fetch.sh <key>   (key is printed at the end)
+set -euo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$REPO"
+EXP="${1:?usage: launch.sh <base_eval|starter_grpo|prompt_screen|grpo> [config] [extra_args]}"
+CONFIG="${2:-}"; EXTRA_ARGS="${3:-}"
+COMP=nyu-dl-f26-project-2
+ACCELERATOR="${ACCELERATOR:-NvidiaTeslaT4}"
+SESSION_HOURS="${SESSION_HOURS:-11.5}"
+case "$EXP" in base_eval|starter_grpo|prompt_screen) ;; grpo) [[ -n "$CONFIG" ]] || { echo "grpo needs a config"; exit 2; } ;;
+  *) echo "unknown experiment $EXP"; exit 2 ;; esac
+
+KUSER=$(kaggle config view 2>/dev/null | sed -n 's/^- username: *//p')   # only the username line is read
+[[ -n "$KUSER" ]] || { echo "Kaggle CLI not authenticated (see RUN_ON_KAGGLE.md)"; exit 1; }
+[[ -z "$(git status --porcelain)" ]] || { echo "Uncommitted changes: commit first so the run is identified by its hash."; git status --short; exit 1; }
+COMMIT=$(git rev-parse --short HEAD)
+
+# key / kernel slug: hyphens only (Kaggle derives the slug from the title)
+KEY="${EXP//_/-}"
+if [[ "$EXP" == grpo ]]; then
+  NAME=$(sed -n 's/^name: *\([^ #]*\).*/\1/p' "$CONFIG"); [[ "$EXTRA_ARGS" =~ name=([^ ]+) ]] && NAME="${BASH_REMATCH[1]}"
+  KEY="grpo-${NAME//_/-}"
+fi
+SLUG="dl-p2-$KEY"
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/dl-p2-launch.XXXXXX")
+echo "experiment=$EXP key=$KEY commit=$COMMIT user=$KUSER accelerator=$ACCELERATOR staging=$STAGE"
+
+# ---- 2. code dataset (no data, no results)
+mkdir -p "$STAGE/dataset"
+echo "$COMMIT" > "$STAGE/COMMIT"
+COPYFILE_DISABLE=1 tar --no-mac-metadata --exclude='__pycache__' --exclude='*.csv' --exclude='._*' -czf "$STAGE/dataset/code.tar.gz" \
+    src starter scripts configs requirements.txt -C "$STAGE" COMMIT
+cp "$STAGE/COMMIT" "$STAGE/dataset/COMMIT"
+tar -tzf "$STAGE/dataset/code.tar.gz" | grep -E '\.csv$' && { echo "CSV in code archive: refusing"; exit 1; }
+cat > "$STAGE/dataset/dataset-metadata.json" <<JSON
+{"title": "dl-p2-code", "id": "$KUSER/dl-p2-code", "licenses": [{"name": "other"}]}
+JSON
+if kaggle datasets status "$KUSER/dl-p2-code" >/dev/null 2>&1; then
+  kaggle datasets version -p "$STAGE/dataset" -m "commit $COMMIT ($EXP $(date -u +%Y-%m-%dT%H:%MZ))" -q
+else
+  kaggle datasets create -p "$STAGE/dataset" -q     # private by default
+fi
+echo -n "waiting for dataset to be ready"
+for i in $(seq 1 60); do
+  st=$(kaggle datasets status "$KUSER/dl-p2-code" 2>&1 || true)
+  [[ "$st" =~ [Rr]eady ]] && break; echo -n "."; sleep 10
+done; echo " $st"
+
+# ---- 3. kernel
+mkdir -p "$STAGE/kernel"
+python3 - "$STAGE/kernel/runner.py" <<PY
+import json, sys
+src = open('scripts/kaggle/runner.py').read()
+settings = {'experiment': '$EXP', 'config': '$CONFIG', 'extra_args': '''$EXTRA_ARGS''', 'commit': '$COMMIT',
+            'session_hours': float('$SESSION_HOURS')}
+assert 'SETTINGS = {}' in src
+open(sys.argv[1], 'w').write(src.replace('SETTINGS = {}', 'SETTINGS = ' + json.dumps(settings), 1))
+PY
+cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
+{"id": "$KUSER/$SLUG", "title": "$SLUG", "code_file": "runner.py", "language": "python",
+ "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true,
+ "dataset_sources": ["$KUSER/dl-p2-code"], "competition_sources": ["$COMP"],
+ "kernel_sources": [], "model_sources": []}
+JSON
+kaggle kernels push -p "$STAGE/kernel" --accelerator "$ACCELERATOR"
+mkdir -p results/kaggle
+cat > "results/kaggle/$KEY.launch.json" <<JSON
+{"key": "$KEY", "kernel": "$KUSER/$SLUG", "experiment": "$EXP", "config": "$CONFIG", "extra_args": "$EXTRA_ARGS",
+ "commit": "$COMMIT", "accelerator": "$ACCELERATOR", "launched": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+JSON
+sleep 5; kaggle kernels status "$KUSER/$SLUG" || true
+echo "Launched. Kernel: https://www.kaggle.com/code/$KUSER/$SLUG   Fetch: bash scripts/kaggle/fetch.sh $KEY"

@@ -11,6 +11,8 @@ Usage:
       --prompt-version p1 --repetition-penalty 1.0 --out-dir results/<run>_val
   # after train_grpo.py: take adapter, prompt version and penalty from the run itself
   python src/eval.py --from-run results/grpo_v1 --select best --data data/test.csv --out-dir results/grpo_v1/test_best
+  # same, but with a different inference repetition penalty (explicit, logged in stats.json 'overrides')
+  python src/eval.py --from-run results/grpo_v1 --override-repetition-penalty 1.0 --data data/validation.csv --out-dir results/grpo_v1/val_best_rp10
 
 Rules respected: one greedy completion per question, max_new_tokens <= 128, the
 fixed parser (starter/reward.py:parse_answer, imported), a prompt built from the
@@ -46,6 +48,12 @@ def resolve_run(a):
     if a.adapter:
         sys.exit('--adapter and --from-run are mutually exclusive')
     a.prompt_version, a.repetition_penalty = run_pv, run_rp
+    if a.override_repetition_penalty is not None:
+        # Explicit, logged deviation from the run's inference penalty (course staff confirmed the
+        # inference repetition_penalty may be changed). Recorded in stats.json['overrides'].
+        a.overrides = {'repetition_penalty': {'run': run_rp, 'used': a.override_repetition_penalty}}
+        a.repetition_penalty = a.override_repetition_penalty
+        print(f'OVERRIDE repetition_penalty: run eval.repetition_penalty={run_rp} -> {a.repetition_penalty}')
     if a.select == 'final':
         a.adapter, a.selected_step = a.from_run / 'adapter', stats['steps']
     else:
@@ -65,6 +73,8 @@ def main():
                     help="default: inherit Qwen's generation_config (1.1), as the starter does. 1.0 = no penalty.")
     ap.add_argument('--from-run', type=Path, default=None,
                     help='train_grpo.py output dir: use its prompt version, eval repetition penalty and adapter')
+    ap.add_argument('--override-repetition-penalty', type=float, default=None,
+                    help='with --from-run only: use this inference penalty instead of the run\'s (logged in stats.json)')
     ap.add_argument('--select', choices=['best', 'final'], default='best',
                     help='with --from-run: best-by-validation snapshot or the final adapter')
     ap.add_argument('--batch', type=int, default=8, help='8 matches starter predict; padding can change greedy outputs slightly, so keep it fixed when comparing runs.')
@@ -76,6 +86,9 @@ def main():
     if a.max_new_tokens > 128:
         sys.exit('max_new_tokens must be <= 128 (competition rule).')
     selected_step = None
+    a.overrides = {}
+    if a.override_repetition_penalty is not None and not a.from_run:
+        sys.exit('--override-repetition-penalty needs --from-run (otherwise use --repetition-penalty)')
     if a.from_run:
         resolve_run(a)
         selected_step = a.selected_step
@@ -133,7 +146,7 @@ def main():
         'data': str(a.data), 'adapter': str(a.adapter) if a.adapter else None,
         'max_new_tokens': a.max_new_tokens, 'prompt_version': a.prompt_version, 'batch': a.batch,
         'from_run': str(a.from_run) if a.from_run else None, 'select': a.select if a.from_run else None,
-        'selected_step': selected_step,
+        'selected_step': selected_step, 'overrides': a.overrides,
         'repetition_penalty': effective_repetition_penalty(model, a.repetition_penalty),
         'n_rows': len(records), 'accuracy': acc, 'accuracy_by_template': {k: v for k, v in summ.get('acc', {}).items() if k not in acc},
         'invalid_rate': summ['invalid_rate'], 'format_fail_rate': summ['format_fail_rate'],

@@ -15,7 +15,7 @@ import sys
 import tarfile
 import time
 
-SETTINGS = {}  # replaced by launch.sh: experiment, config, extra_args, commit, session_hours
+SETTINGS = {}  # replaced by launch.sh: experiment, config, extra_args, commit, session_hours[, from_run, out]
 
 T0 = time.time()
 ROOT = os.environ.get('KAGGLE_ROOT', '/kaggle')   # override only for local tests
@@ -44,13 +44,31 @@ def stage(name):
 
 def find_code():
     """The dataset holds code.tar.gz + COMMIT; Kaggle may also have extracted it."""
-    hits = glob.glob(f'{ROOT}/input/**/scripts/run_local.sh', recursive=True)
+    # Only the dl-p2-code dataset: an attached kernel output (eval_run) also contains repo/scripts/.
+    hits = [h for h in glob.glob(f'{ROOT}/input/**/scripts/run_local.sh', recursive=True) if 'dl-p2-code' in h]
     if hits:
         return 'dir', os.path.dirname(os.path.dirname(hits[0]))
-    tars = glob.glob(f'{ROOT}/input/**/code.tar.gz', recursive=True)
+    tars = [t for t in glob.glob(f'{ROOT}/input/**/code.tar.gz', recursive=True) if 'dl-p2-code' in t]
     if tars:
         return 'tar', tars[0]
     raise SystemExit(f'code dataset not found under {ROOT}/input (is dl-p2-code attached?)')
+
+
+def stage_from_run(name):
+    """eval_run: copy a finished run (run_config.json, stats.json, adapters) from an attached kernel output
+    into repo/results/<name>. Checkpoints (optimizer state) and old eval outputs are not needed."""
+    hits = [h for h in glob.glob(f'{ROOT}/input/**/results/{name}/stats.json', recursive=True) if 'dl-p2-code' not in h]
+    hits = [h for h in hits if os.path.exists(os.path.join(os.path.dirname(h), 'run_config.json'))]
+    if len(hits) != 1:
+        raise SystemExit(f'expected one finished run results/{name} under {ROOT}/input, found {hits}')
+    src, dst = os.path.dirname(hits[0]), f'{REPO}/results/{name}'
+    keep = {'run_config.json', 'stats.json', 'adapter', 'adapters'}
+    os.makedirs(dst, exist_ok=True)
+    for f in sorted(os.listdir(src)):
+        if f in keep:
+            (shutil.copytree if os.path.isdir(f'{src}/{f}') else shutil.copy)(f'{src}/{f}', f'{dst}/{f}')
+    print('run', name, 'from', src, '->', dst, sorted(os.listdir(dst)))
+    return f'results/{name}'
 
 
 def main():
@@ -73,7 +91,8 @@ def main():
         raise SystemExit(f"stale code dataset: has {commit}, launched {SETTINGS['commit']}. Rerun launch.sh.")
 
     stage('data')
-    comp = [p for p in glob.glob(f'{ROOT}/input/**/validation.csv', recursive=True) if '/dl-p2-code' not in p]
+    comp = [p for p in glob.glob(f'{ROOT}/input/**/validation.csv', recursive=True)
+            if 'dl-p2-code' not in p and '/repo/' not in p]
     assert comp, 'competition data not attached'
     src = os.path.dirname(comp[0])
     os.makedirs(f'{REPO}/data', exist_ok=True)   # data/ is not in the code archive
@@ -95,12 +114,18 @@ def main():
         'transformers.__version__, trl.__version__, peft.__version__); '
         'assert cc in torch.cuda.get_arch_list(), f"no kernels for {cc}"'])
 
+    extra_env = {}
+    if SETTINGS['experiment'] == 'eval_run':
+        stage('from_run')
+        extra_env = dict(FROM_RUN=stage_from_run(SETTINGS['from_run']), OUT=SETTINGS['out'],
+                         EVAL_EXTRA=SETTINGS.get('extra_args', ''))
+
     stage('run ' + SETTINGS['experiment'])
     left = int(SETTINGS.get('session_hours', 11.5) * 3600 - (time.time() - T0))
     env = dict(os.environ, PATH=f'{VENV}/bin:' + os.environ['PATH'], ENV_MODE='local', CUDA_VISIBLE_DEVICES='0',
                HF_HOME=f'{TMP}/hf', SCRATCH_ROOT=f'{TMP}/scratch', PYTHONUNBUFFERED='1',
                CONFIG=SETTINGS.get('config', ''), EXTRA_ARGS=SETTINGS.get('extra_args', ''),
-               JOB_TIME_LEFT=f'{left // 3600}:{left % 3600 // 60:02d}:00')
+               JOB_TIME_LEFT=f'{left // 3600}:{left % 3600 // 60:02d}:00', **extra_env)
     rc = subprocess.run(['bash', 'scripts/run_local.sh', SETTINGS['experiment']], cwd=REPO, env=env).returncode
     info['rc'] = rc
 

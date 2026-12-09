@@ -165,6 +165,11 @@ repetition penalty from the run and refuses conflicting flags, so train and infe
   `do_sample=False` temperature/top-p/top-k are ignored, **but Qwen's `repetition_penalty=1.1` still applies**
   to greedy decoding (it penalises repeated tokens, e.g. repeated digits). We keep it so our numbers match the
   official baseline. `--repetition-penalty 1.0` turns it off; any change is a deliberate, documented experiment.
+- **Course staff confirmed (Dec 2026) that the inference `repetition_penalty` may be changed.** We therefore
+  compare 1.1 vs 1.0 explicitly: `eval.py --from-run ... --override-repetition-penalty 1.0` re-evaluates a trained
+  adapter with only the penalty changed (logged as `overrides` in its `stats.json`; job 30), and `grpo_v2c` uses
+  1.0 for training generation, validation and test prediction. Whatever value a submission uses is recorded in
+  that run's `stats.json`.
 - BF16 on Ampere+ GPUs, FP16 on V100/T4 (starter rule). Results can differ slightly between GPU types, so
   `stats.json` records the GPU.
 

@@ -1,6 +1,5 @@
 # Kaggle competition data: never commit (unzip project2_data.zip into data/ instead)
 *.csv
-!results/**/*.csv
 *.zip
 nyu-dl-f26-project-2*
 data/*
@@ -18,6 +17,11 @@ logs/
 *.ext3.gz
 *.sif
 
-# trainer checkpoints/optimizer state if ever enabled (adapters themselves are small and kept)
-results/**/checkpoint-*/
-results/**/*.pt
+# results/: whitelist. Only predictions.csv, stats.json and SUMMARY.md are committed.
+# predictions.jsonl / analysis.md contain validation expressions + gold answers (competition data).
+results/**
+!results/**/
+!results/.gitkeep
+!results/SUMMARY.md
+!results/**/predictions.csv
+!results/**/stats.json

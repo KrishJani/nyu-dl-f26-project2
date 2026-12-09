@@ -76,5 +76,7 @@ cat results/base_val_t128/analysis.md results/starter_grpo_s42_val_t128/analysis
 cat results/base_val_t64/crosscheck.txt results/starter_grpo_s42_val_t64/crosscheck.txt   # expect 0 differing rows
 ```
 
-Copy results back by downloading `results/` with the OOD Files app, or commit them from the cluster
-(`git add results && git commit -m "Baseline results" && git push`, which needs a token with write access).
+To commit results from the cluster, run `git add results && git commit -m "Baseline results" && git push`
+(this needs a token with write access). `.gitignore` lets through only `predictions.csv`, `stats.json` and
+`SUMMARY.md`. The rest, including `predictions.jsonl`, `analysis.md`, logs and adapters, stays on the cluster;
+download it with the OOD Files app if you need it locally.

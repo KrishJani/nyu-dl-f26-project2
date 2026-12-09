@@ -74,6 +74,10 @@ Each eval folder contains `predictions.csv` (Kaggle format), `predictions.jsonl`
 count, `hit_max`), `stats.json` (accuracy, GPU name, peak allocated GiB, seconds, versions, generation config),
 `analysis.md`, `log.txt` and `job.json` (job wall time, node, GPU, exit code).
 
+Only `predictions.csv`, `stats.json` and `results/SUMMARY.md` are committed (whitelist in `.gitignore`).
+`predictions.jsonl` and `analysis.md` contain validation expressions and gold answers, so they stay on the
+cluster with the other files, which aren't committed either.
+
 Individual commands (inside the env, from the repo root):
 
 ```bash

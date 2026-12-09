@@ -1,0 +1,77 @@
+# GRPO v3_rs: rejection-sampling SFT warm start, then GRPO exactly as grpo_v1.
+#   1. rs:   sample K=8 completions per TRAIN question (NN*NN-NN) from grpo_v1 best, keep reward-1.0 ones (src/rs_collect.py)
+#   2. sft:  new LoRA (same lora: as v1) trained on those completions only; evaluated on validation = SFT-only result
+#   3. grpo: grpo_v1 settings, starting from the SFT adapter (init_adapter)
+# One job: scripts/slurm/21_rs_sft_grpo.sbatch (Kaggle: launch.sh rs_grpo configs/grpo_v3_rs.yaml).
+# Every key can be overridden from the command line: --set grpo.learning_rate=5e-5
+name: grpo_v3_rs             # GRPO output: results/grpo_v3_rs
+seed: 42
+
+# One fixed template for training AND inference (src/prompts.py). Pick from the prompt screen.
+prompt_version: p7
+
+lora:
+  r: 7
+  alpha: 14                  # 2 x r, as in the starter
+  dropout: 0.0
+  target_modules: [q_proj, k_proj, v_proj, o_proj]   # r=7 -> 946,176 trainable params (cap 1,000,000)
+
+grpo:                        # keys map 1:1 onto trl 0.18.1 GRPOConfig fields
+  num_generations: 8
+  per_device_train_batch_size: 8    # completions per micro-batch (1 prompt x 8 generations)
+  gradient_accumulation_steps: 4    # -> 32 completions = 4 prompts per optimizer step
+  num_train_epochs: 1               # 1 epoch = all 1,800 train rows = 450 optimizer steps
+  max_completion_length: 128
+  temperature: 1.0
+  top_p: 1.0
+  top_k: null
+  repetition_penalty: 1.1           # sampling penalty during training (TRL default 1.0)
+  learning_rate: 1.0e-4
+  lr_scheduler_type: linear
+  warmup_ratio: 0.0
+  max_grad_norm: 1.0
+  beta: 0.0                         # no KL -> no reference model
+  loss_type: grpo                   # same as the starter (trl 0.18.1 also has bnpo, dr_grpo)
+  scale_rewards: true
+  mask_truncated_completions: false
+  extra: {}                         # any other GRPOConfig field, passed through (validated)
+
+data:
+  curriculum: false                 # true: easy -> medium -> hard each epoch (disables shuffling)
+  oversample_template: null         # e.g. "NN*NN-NN"
+  oversample_factor: 1              # total copies of each row of that template (2 = doubled)
+
+checkpoint:
+  save_steps: 50
+  save_total_limit: 2
+  stop_margin_minutes: 10           # checkpoint + requeue this long before the SLURM time limit
+
+eval:                               # greedy validation during training (evaluation only)
+  every_steps: 50
+  at_start: true
+  max_new_tokens: 128
+  batch: 8                          # same as eval.py, so numbers are comparable
+  repetition_penalty: 1.1           # validation + test inference; null = same as grpo.repetition_penalty
+
+init_adapter: results/grpo_v3_rs_sft/adapter   # GRPO starts from the SFT warm start (written by step 2)
+
+rs:                                 # src/rs_collect.py: train.csv questions only; no arithmetic code
+  from_run: results/grpo_v1         # sampler: this run's adapter + its prompt version and sampling settings
+  select: best                      # best-by-validation snapshot (step 350 for grpo_v1)
+  templates: [NN*NN-NN]             # or [all]
+  k: 8                              # samples per question
+  temperature: 1.0                  # = grpo_v1 grpo.temperature; repetition penalty, top_p, top_k from the run
+  max_new_tokens: 128
+  out_dir: results/grpo_v3_rs_sft/rs
+
+sft:                                # src/sft_warmstart.py: new LoRA from the base model, lora: section above
+  output_dir: results/grpo_v3_rs_sft   # adapter/ (SFT-only model), val/ (its validation result)
+  data: null                        # null -> <rs.out_dir>/rs.jsonl
+  learning_rate: 5.0e-5             # small: a short nudge, not a new model
+  epochs: 2
+  batch_size: 8
+  gradient_accumulation_steps: 1
+  lr_scheduler_type: linear
+  warmup_ratio: 0.0
+  max_grad_norm: 1.0
+  max_per_question: null            # cap kept completions per question (null = all unique ones)

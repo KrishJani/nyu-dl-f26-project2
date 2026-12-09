@@ -43,11 +43,15 @@ tar -tzf "$STAGE/dataset/code.tar.gz" | grep -E '\.csv$' && { echo "CSV in code 
 cat > "$STAGE/dataset/dataset-metadata.json" <<JSON
 {"title": "dl-p2-code", "id": "$KUSER/dl-p2-code", "licenses": [{"name": "other"}]}
 JSON
-if kaggle datasets status "$KUSER/dl-p2-code" >/dev/null 2>&1; then
-  kaggle datasets version -p "$STAGE/dataset" -m "commit $COMMIT ($EXP $(date -u +%Y-%m-%dT%H:%MZ))" -q
+# The CLI exits 0 even on API errors, so check its output. Existence is decided by listing our own
+# datasets (`datasets status` can fail transiently right after a new version).
+if kaggle datasets list --mine -s dl-p2-code 2>/dev/null | grep -q "$KUSER/dl-p2-code"; then
+  out=$(kaggle datasets version -p "$STAGE/dataset" -m "commit $COMMIT ($EXP $(date -u +%Y-%m-%dT%H:%MZ))" -q 2>&1)
 else
-  kaggle datasets create -p "$STAGE/dataset" -q     # private by default
+  out=$(kaggle datasets create -p "$STAGE/dataset" -q 2>&1)     # private by default
 fi
+echo "$out"
+grep -qiE "error|fail|already in use|invalid" <<<"$out" && { echo "dataset upload failed; not launching"; exit 1; }
 echo -n "waiting for dataset to be ready"
 for i in $(seq 1 60); do
   st=$(kaggle datasets status "$KUSER/dl-p2-code" 2>&1 || true)

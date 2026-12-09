@@ -177,6 +177,13 @@ reward). It's a training signal only, from train.csv labels inside the reward: i
 exact-match validation/test scoring are unchanged. The starter's `arithmetic_reward` is still called unmodified.
 `grpo_v4_pc` = grpo_v2b + this reward, nothing else.
 
+## Second GRPO round (`configs/grpo_v7_round.yaml`, not launched yet)
+
+Starts from grpo_v6's best-by-validation adapter (`init_adapter: results/grpo_v6@best`, resolved from v6's
+`stats.json` at start; on Kaggle `launch.sh` attaches v6's kernel output) and trains 300 more steps at lr 2e-5 on
+**medium + hard** train rows only (`data.difficulties`: difficulty selects rows, it never enters the prompt).
+Everything else is v6 (p9, LoRA q,k,v,o r=7, penalty 1.1). Step 0 of its validation log re-measures v6's best.
+
 ## Rejection-sampling SFT warm start (job 21, `configs/grpo_v3_rs.yaml`)
 
 One job, three steps (`scripts/slurm/21_rs_sft_grpo.sbatch`; Kaggle: `launch.sh rs_grpo configs/grpo_v3_rs.yaml`):

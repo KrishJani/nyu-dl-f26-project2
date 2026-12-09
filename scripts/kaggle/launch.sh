@@ -7,6 +7,7 @@
 #     override with SOURCE_KERNEL=<slug>) as input and writes results/<run>/$OUT
 #   bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
 #   PROMPTS="p7 p8" bash scripts/kaggle/launch.sh prompt_screen      # subset screen, key prompt-screen-p7-p8
+#   grpo with init_adapter: results/<run>@best|@final attaches that run's kernel output (dl-p2-grpo-<run>)
 #     job 21 (rejection sampling + SFT + GRPO); with rs.source: adapter, attaches rs.from_run's kernel output
 # 1. refuses uncommitted changes (the commit hash identifies the code that runs)
 # 2. uploads src/, starter/ (no CSVs), scripts/, configs/, tests/, requirements.txt as a new version of the
@@ -42,6 +43,9 @@ fi
 if [[ "$EXP" == rs_grpo ]] && grep -qE '^  source: *adapter' "$CONFIG"; then   # sampler adapter = a Kaggle kernel output
   FROM_RUN=$(sed -n 's/^  from_run: *results\/\([^ #]*\).*/\1/p' "$CONFIG")
   [[ -n "$FROM_RUN" ]] || { echo "no 'rs.from_run: results/<run>' in $CONFIG"; exit 2; }
+fi
+if [[ "$EXP" == grpo ]] && grep -qE '^init_adapter: *results/[^ #]+@(best|final)' "$CONFIG"; then
+  FROM_RUN=$(sed -n 's/^init_adapter: *results\/\([^ #@]*\)@.*/\1/p' "$CONFIG")   # its Kaggle kernel output
 fi
 [[ "$EXP" == prompt_screen && -n "$PROMPTS" ]] && KEY="prompt-screen-${PROMPTS// /-}"
 [[ "$EXP" == eval_run ]] && KEY="eval-${FROM_RUN//_/-}-${OUT//_/-}"

@@ -24,8 +24,10 @@ Outputs in <output_dir>:
   reward.svg           reward + zero-variance fraction + validation accuracy curves
   stats.json           params, time, peak memory, GPU, best validation step
 
-Config option init_adapter: <path to a LoRA adapter dir>: start GRPO from that adapter (same lora: config,
-asserted) instead of a fresh LoRA, e.g. the SFT warm start of src/sft_warmstart.py (configs/grpo_v3_rs.yaml).
+Config option init_adapter: <path to a LoRA adapter dir>, or results/<run>@best|@final: start GRPO from that
+adapter (same lora: config, asserted) instead of a fresh LoRA, e.g. the SFT warm start of src/sft_warmstart.py
+(configs/grpo_v3_rs.yaml) or another run's best snapshot (configs/grpo_v7_round.yaml).
+Config option data.difficulties: [medium, hard]: train only on rows of these difficulty levels.
 
 Exit code 3 = stopped early to checkpoint (deadline or SIGTERM); the sbatch requeues.
 """
@@ -77,6 +79,20 @@ def load_config(path, overrides):
     return cfg
 
 
+# ---------------------------------------------------------------- init adapter
+def resolve_init_adapter(spec):
+    """'results/x/adapter' (a directory), or 'results/<run>@best' / '@final': that finished run's best-by-validation
+    snapshot / final adapter (read from its stats.json when training starts)."""
+    if '@' not in spec:
+        return REPO / spec
+    run, sel = spec.rsplit('@', 1)
+    stats = json.loads((REPO / run / 'stats.json').read_text())
+    assert sel in ('best', 'final'), f'init_adapter selector must be @best or @final, not @{sel}'
+    path = REPO / run / (stats['best_adapter'] if sel == 'best' else 'adapter')
+    print(f"init_adapter {spec} -> {path} (best_val_step {stats['best_val_step']}, best_val_all {stats['best_val_all']})")
+    return path
+
+
 # ---------------------------------------------------------------- data
 def read_csv(path, limit=0):
     with open(path, newline='') as f:
@@ -87,6 +103,10 @@ def read_csv(path, limit=0):
 def build_train_rows(rows, cfg, seed):
     d = cfg.get('data', {})
     rng = random.Random(seed)
+    keep = d.get('difficulties')   # e.g. [medium, hard]: train on these difficulty levels only (row selection)
+    if keep:
+        assert set(keep) <= set(DIFFICULTIES), f'unknown difficulties {keep}'
+        rows = [r for r in rows if r['difficulty'] in keep]
     tpl, factor = d.get('oversample_template'), int(d.get('oversample_factor', 1))
     if tpl:
         assert tpl in [t for t, _ in TEMPLATES], f'unknown template {tpl}'
@@ -280,9 +300,9 @@ def main():
     bf16 = dtype == torch.bfloat16
     lc = cfg['lora']
     init = cfg.get('init_adapter')
-    if init:  # warm start (e.g. src/sft_warmstart.py): continue training that adapter with GRPO
+    if init:  # warm start (SFT adapter, or another run's adapter): continue training it with GRPO
         from peft import PeftModel
-        init = REPO / init
+        init = resolve_init_adapter(init)
         ac = json.loads((init / 'adapter_config.json').read_text())
         got = {'r': ac['r'], 'alpha': ac['lora_alpha'], 'target_modules': sorted(ac['target_modules'])}
         want = {'r': lc['r'], 'alpha': lc['alpha'], 'target_modules': sorted(lc['target_modules'])}

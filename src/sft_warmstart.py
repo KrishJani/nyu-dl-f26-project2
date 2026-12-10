@@ -83,9 +83,9 @@ def main():
                                                f"uses {pv}: set sft.prompt_distillation: true to train on it anyway")
         print(f"Prompt distillation: sampled with {rs_stats['prompt_version']}, SFT/GRPO/inference use {pv}")
     out.mkdir(parents=True, exist_ok=True)
-    if cfg.get('status'):   # e.g. PENDING APPROVAL: in the log, the folder and stats.json
-        print(f"##### {cfg['status']}")
-        (out / 'PENDING_APPROVAL.txt' if 'PENDING' in cfg['status'] else out / 'STATUS.txt').write_text(cfg['status'] + '\n')
+    if cfg.get('note'):   # e.g. how the SFT targets were made and their approval: in the log, the folder, stats.json
+        print(f"##### {cfg['note']}")
+        (out / 'NOTE.txt').write_text(cfg['note'] + '\n')
     (out / 'sft_config.json').write_text(json.dumps({'sft': sc, 'lora': lc, 'prompt_version': pv, 'seed': seed,
                                                      'rs': str(rs_path), 'rs_stats': rs_stats}, indent=2))
 
@@ -128,7 +128,7 @@ def main():
     tok.save_pretrained(str(out / 'adapter'))
     logs = [h for h in trainer.state.log_history if 'loss' in h]
     write_csv(out / 'train_log.csv', logs)
-    stats = {'status': cfg.get('status'), 'kind': 'sft', 'trainable_parameters': n, 'examples': len(ex), 'questions': n_q,
+    stats = {'note': cfg.get('note'), 'kind': 'sft', 'trainable_parameters': n, 'examples': len(ex), 'questions': n_q,
              'questions_used': n_q_used, 'steps': trainer.state.global_step, 'epochs': args.num_train_epochs,
              'first_loss': logs[0]['loss'] if logs else None, 'last_loss': logs[-1]['loss'] if logs else None,
              'seed': seed, 'prompt_version': pv, 'rs': str(rs_path.relative_to(REPO)),

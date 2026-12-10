@@ -10,6 +10,9 @@ Kaggle: `nyu-dl-f26-project-2`. Model: `Qwen/Qwen2.5-0.5B-Instruct`, LoRA (≤ 1
 - One fixed prompt template per run and the fixed parser `starter/reward.py:parse_answer` (imported, never copied or edited).
 - The prompt sees only the expression, never `id` or `difficulty` (`src/prompts.py`).
 - LoRA trainable parameters ≤ 1M (asserted at train time by the starter and at eval time by `src/eval.py`).
+- SFT targets generated with Python for train questions; approved by the professor on Dec 11, 2026. Python
+  computes the worked steps of **train** questions only (`src/gen_traces.py`); validation and test are never read,
+  and inference is unchanged. A step-correctness reward bonus is **not** approved and is not used.
 
 ## Layout
 
@@ -322,17 +325,18 @@ validation completions is committed without output (validation questions stay ou
   Analysis only: Python checks the model's written steps after the fact; it's never used to make predictions.
   Tested by `tests/test_analyze_steps.py` (job 00).
 
-## PENDING APPROVAL: generated-trace SFT, then GRPO (branch `exp/gen-trace-sft`, job 23)
+## Generated-trace SFT, then GRPO (job 23; format B = the submitted method)
 
-**Status: PENDING APPROVAL.** This experiment waits for the professor's approval. It lives only on the branch
-`exp/gen-trace-sft`. It is not merged into main, and its predictions are not submitted. Every output folder has a
-`PENDING_APPROVAL.txt`, every stats.json has `"status": "PENDING APPROVAL"`, and the job logs print the same label.
-It needs approval because its training targets are worked solutions whose steps Python computes. They are built
-for train.csv questions only, and inference is unchanged: greedy decoding, prompt p9, the fixed parser, and no
-arithmetic code.
+SFT targets generated with Python for train questions; approved by the professor on Dec 11, 2026. The training
+targets are worked solutions whose steps Python computes, built for train.csv questions only. Inference is
+unchanged: greedy decoding, prompt p9, the fixed parser, and no arithmetic code. GRPO is part of the final method.
+Every output folder of these runs has a `NOTE.txt` with that sentence, and every stats.json has it as `"note"`.
+The experiment was first run on Dec 10, before the approval, on a separate branch (`exp/gen-trace-sft`, merged on
+Dec 11). Its run names keep their original ids, `pending_approval_trace_sft` (SFT) and
+`pending_approval_trace_sft_grpo` (GRPO), because the Kaggle kernel and the results folders are named after them.
 
-`configs/pending_trace_sft_grpo.yaml`; one job, `scripts/slurm/23_trace_sft_grpo.sbatch` (Kaggle:
-`launch.sh trace_sft_grpo configs/pending_trace_sft_grpo.yaml`):
+Format B: `configs/trace_b_sft_grpo.yaml`; one job, `scripts/slurm/23_trace_sft_grpo.sbatch` (Kaggle:
+`launch.sh trace_sft_grpo configs/trace_b_sft_grpo.yaml`):
 
 1. **Traces** (`src/gen_traces.py`): one answer per train.csv question, one operation per line. Brackets come first,
    then multiplication, then addition and subtraction, and the last line is `FINAL: <answer>`. A product is split
@@ -348,9 +352,9 @@ arithmetic code.
 3. **GRPO** from the SFT adapter: p9, the starter `arithmetic_reward`, lr 1e-5 (linear decay), `loss_type: dr_grpo`,
    `scale_rewards: false`, beta 0, G=8, temperature 1.0, 300 steps of 4 prompts. Validation runs and an adapter
    snapshot is saved every 50 steps. The repetition penalty is 1.1 in training and evaluation, as in grpo_v6. Test
-   predictions are written for the best checkpoint and are **not submitted**.
+   predictions are written for the best checkpoint.
 
-Result (Kaggle T4, **PENDING APPROVAL**):
+Result (Kaggle T4):
 - **SFT only:** 298/300 on validation. Easy 100%, medium 100%, hard 98%; every template is at 100% except
   `NN*NN-NN`, which is at 48/50. 225 steps (94 s); the loss fell from 0.35 to 0.001. On the `NN*NN-NN` rows
   where neither factor is a multiple of 10, it splits 41 of 42 products.
@@ -370,7 +374,16 @@ Result (Kaggle T4, **PENDING APPROVAL**):
   - SFT + GRPO: 2 wrong products, 0 wrong additions (`78 * 90 = 6820` and `57 * 70 = 4090`; v6 and v7 make the
     same `57 * 70` error).
 - **Test predictions:** written for step 300 (batch 8, float16, T4). They differ from v6's and from v7's
-  submitted CSVs on 8 of 600 rows each. **Not submitted.**
+  submitted CSVs on 8 of 600 rows each. **Submitted on Dec 11** ("gen-trace SFT+GRPO step300 val 298/300"):
+  public LB **0.97777**, the same as grpo_v7_round (grpo_v6: 0.98888; one question on the ~90 public questions).
+
+**Format C** (`configs/trace_c_sft_grpo.yaml`): format B, and every tens product with a two-digit second factor is
+also written via x10 (T = the tens digit): `a * T0 = a * T * 10`, `a * T = x`, `x * 10 = y`, then the ones
+product, the addition, the subtraction and FINAL. `67 * 38 - 24` -> `67 * 30 = 67 * 3 * 10` / `67 * 3 = 201` /
+`201 * 10 = 2010` / `67 * 8 = 536` / `2010 + 536 = 2546` / `2546 - 24 = 2522` / `FINAL: 2522`. A tens-only second
+factor also goes via x10 (`33 * 50 = 33 * 5 * 10` / `33 * 5 = 165` / `165 * 10 = 1650`). Every other line, and
+every SFT and GRPO setting, is the same as format B. All 1,800 traces match their train labels (asserted); all 300
+`NN*NN-NN` traces use x10 and 274 also split; the longest trace is 92 tokens (format B: 62).
 
 ## Credits for ideas
 
@@ -392,9 +405,10 @@ sampling, which drops all-correct and all-wrong groups (Yu et al., 2025, *DAPO: 
 Learning System at Scale*, arXiv:2503.14476). The `dr_grpo` loss is TRL's implementation of Dr. GRPO (Liu et al.,
 2025, *Understanding R1-Zero-Like Training: A Critical Perspective*, arXiv:2503.20783).
 
-The PENDING APPROVAL generated-trace experiment (SFT on step-by-step traces for the train questions, then GRPO)
-follows **github.com/Solvement/nyu-dl-fa26-project2-grpo-arithmetic**. The code (`src/gen_traces.py`, job 23) is
-our own.
+The generated-trace method (SFT on Python-generated step-by-step traces for the train questions, then GRPO;
+formats B and C) follows **github.com/Solvement/nyu-dl-fa26-project2-grpo-arithmetic**. The code
+(`src/gen_traces.py`, job 23) is our own; no code was copied. The professor approved Python-generated
+intermediate steps for train questions as SFT targets on Dec 11, 2026.
 
 ## Use of AI coding assistants
 

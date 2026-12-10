@@ -17,6 +17,8 @@ OUT=val_best_rp10 bash scripts/kaggle/launch.sh eval_run grpo_v1 "--override-rep
 bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
 # pass rates from grpo_v6 + filtered GRPO round (job 22); attaches grpo_v6's kernel output
 bash scripts/kaggle/launch.sh passrate_grpo configs/grpo_v8_passrate.yaml
+bash scripts/kaggle/launch.sh trace_sft_grpo configs/trace_b_sft_grpo.yaml     # generated traces (format B) + SFT + GRPO
+bash scripts/kaggle/launch.sh trace_sft_grpo configs/trace_c_sft_grpo.yaml     # format C (x10 tens products)
 # re-predict the test set with a finished run's best adapter (reproducibility check)
 DATA=data/test.csv OUT=test_best_repro bash scripts/kaggle/launch.sh eval_run grpo_v6 ""
 # queue several launches, keeping at most MAX_SESSIONS=2 GPU sessions busy, then fetch them all

@@ -1,5 +1,5 @@
 {
-  "status": "PENDING APPROVAL",
+  "note": "SFT targets generated with Python for train questions; approved by the professor on Dec 11, 2026",
   "trainable_parameters": 946176,
   "seconds_this_session": 2662.24963535,
   "resumed_from": null,

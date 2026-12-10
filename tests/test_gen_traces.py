@@ -1,4 +1,4 @@
-"""Unit tests for the generated traces (src/gen_traces.py, PENDING APPROVAL experiment). Run: python tests/test_gen_traces.py"""
+"""Unit tests for the generated SFT traces, formats B and C (src/gen_traces.py). Run: python tests/test_gen_traces.py"""
 import sys
 from pathlib import Path
 
@@ -29,6 +29,27 @@ def test_cases():
         assert reward.arithmetic_reward([got], answer=[str(value)]) == [1.0]
 
 
+CASES_C = {   # format C: every tens product via x10; everything else as format B
+    '67 * 38 - 24': ('67 * 30 = 67 * 3 * 10\n67 * 3 = 201\n201 * 10 = 2010\n67 * 8 = 536\n2010 + 536 = 2546\n'
+                     '2546 - 24 = 2522\nFINAL: 2522'),
+    '33 * 50 - 83': '33 * 50 = 33 * 5 * 10\n33 * 5 = 165\n165 * 10 = 1650\n1650 - 83 = 1567\nFINAL: 1567',
+    '50 * 38 - 12': ('50 * 30 = 50 * 3 * 10\n50 * 3 = 150\n150 * 10 = 1500\n50 * 8 = 400\n1500 + 400 = 1900\n'
+                     '1900 - 12 = 1888\nFINAL: 1888'),
+    '21 * 12 - 5': '21 * 10 = 21 * 1 * 10\n21 * 1 = 21\n21 * 10 = 210\n21 * 2 = 42\n210 + 42 = 252\n252 - 5 = 247\nFINAL: 247',
+}
+
+
+def test_format_c():
+    for expr, want in CASES_C.items():
+        got, value = make_trace(expr, 'C')
+        assert got == want, (expr, got)
+        assert value == eval(expr) == parse_answer(got)
+        assert reward.arithmetic_reward([got], answer=[str(value)]) == [1.0]
+    for expr in CASES:   # templates without a two-digit second factor: identical to format B
+        if '*' not in expr or not any(10 <= int(t) <= 99 for t in expr.split('*')[1].replace(')', ' ').split()[:1]):
+            assert make_trace(expr, 'C') == make_trace(expr, 'B'), expr
+
+
 def test_split_rule():
     assert needs_split(38) and needs_split(11) and needs_split(99)
     assert not any(needs_split(b) for b in (10, 50, 90, 9, 1, 100))
@@ -38,4 +59,5 @@ def test_split_rule():
 if __name__ == '__main__':
     test_cases()
     test_split_rule()
+    test_format_c()
     print('test_gen_traces: all passed')

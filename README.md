@@ -128,6 +128,14 @@ line (`67 * 38 = 67 * 30 + 67 * 8 = 2010 + 536 = 2546`; checked, not in any spli
 `p10` is `p9` with one more rule sentence, "Add large numbers in parts: hundreds first, then the rest.", and the
 example's addition written out in parts (`2010 + 536 = 2010 + 500 + 36 = 2510 + 36 = 2546`, every step checked);
 `configs/grpo_v9_p10.yaml` is grpo_v6 with p10 as the only change.
+Result (Kaggle T4): best 281/300 at step 350 (grpo_v6: 296/300), wrong on 19 questions: 17 broken and 2
+fixed against v6 (exact McNemar p = 0.0007). All of the loss is in `NN*NN-NN` (33/50 against 46/50), plus 2
+`NN*N` questions (48/50). The `NN*NN-NN` split rate went from 0.71 at step 0 to 0 at every later check: the
+model stopped splitting and wrote `a * b = c` directly. Step-level errors: v9 has 17 wrong products (15 direct
+2-digit x 2-digit, 2 one-digit `NN*N`) and 2 wrong subtractions, with no wrong additions. v6 had 2 wrong split
+products and 2 wrong additions. With p10 the base model scored 59/300 at step 0 (p9: 144/300) and 68% of its
+answers failed the format, so early rewards were low (mean 0.04 at step 1). The short direct form was the
+first format to earn reward, and splitting never returned. Not submitted (bar: 298/300).
 Training and inference must use the same version. Validation logs during training include the `NN*NN-NN` split
 usage (`val_log.csv`: split_rate, acc_with_split, acc_without_split).
 

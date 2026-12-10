@@ -57,6 +57,8 @@ fi
 [[ "$EXP" == eval_run ]] && KEY="eval-${FROM_RUN//_/-}-${OUT//_/-}"
 [[ -n "$FROM_RUN" ]] && KERNEL_SOURCES="\"$KUSER/${SOURCE_KERNEL:-dl-p2-grpo-${FROM_RUN//_/-}}\""
 SLUG="dl-p2-$KEY"
+# Kaggle rejects kernel titles over 50 characters (SaveKernel: 400 Bad Request): fail before uploading anything.
+(( ${#SLUG} <= 50 )) || { echo "kernel title $SLUG is ${#SLUG} chars (max 50): use a shorter run name / OUT"; exit 2; }
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/dl-p2-launch.XXXXXX")
 echo "experiment=$EXP key=$KEY commit=$COMMIT user=$KUSER accelerator=$ACCELERATOR staging=$STAGE"
 

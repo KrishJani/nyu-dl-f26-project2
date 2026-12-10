@@ -15,7 +15,7 @@ import sys
 import tarfile
 import time
 
-SETTINGS = {}  # replaced by launch.sh: experiment, config, extra_args, commit, session_hours[, from_run, out]
+SETTINGS = {}  # replaced by launch.sh: experiment, config, extra_args, commit, session_hours[, from_run, out, data]
 
 T0 = time.time()
 ROOT = os.environ.get('KAGGLE_ROOT', '/kaggle')   # override only for local tests
@@ -120,6 +120,8 @@ def main():
         run_dir = stage_from_run(SETTINGS['from_run'])
         if SETTINGS['experiment'] == 'eval_run':
             extra_env |= dict(FROM_RUN=run_dir, OUT=SETTINGS['out'], EVAL_EXTRA=SETTINGS.get('extra_args', ''))
+            if SETTINGS.get('data'):   # e.g. data/test.csv (job 30 default: data/validation.csv)
+                extra_env['DATA'] = SETTINGS['data']
 
     stage('run ' + SETTINGS['experiment'])
     left = int(SETTINGS.get('session_hours', 11.5) * 3600 - (time.time() - T0))

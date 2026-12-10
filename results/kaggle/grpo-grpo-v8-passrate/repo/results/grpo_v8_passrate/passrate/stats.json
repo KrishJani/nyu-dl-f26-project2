@@ -1,0 +1,98 @@
+{
+  "source": "adapter",
+  "adapter": "/kaggle/working/repo/results/grpo_v6/adapters/step_00450",
+  "from_run": "results/grpo_v6",
+  "select": "best",
+  "selected_step": 450,
+  "prompt_version": "p9",
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "top_k": null,
+  "repetition_penalty": 1.1,
+  "k": 16,
+  "max_new_tokens": 128,
+  "seed": 42,
+  "templates": [
+    "NN+NN",
+    "NN-NN",
+    "NN*N",
+    "NN+N*N",
+    "(NN-NN)*N",
+    "NN*NN-NN"
+  ],
+  "require_split": false,
+  "data": "/kaggle/working/repo/data/train.csv",
+  "lora_parameters": 946176,
+  "questions": 1800,
+  "sampled": 28800,
+  "correct": 28318,
+  "kept_unique": 2113,
+  "questions_with_none_kept": 11,
+  "by_template": {
+    "NN+NN": {
+      "questions": 300,
+      "sampled": 4800,
+      "correct": 4795,
+      "correct_with_split": 0,
+      "split_required_questions": 0,
+      "kept_unique": 303,
+      "questions_with_none_kept": 0,
+      "pass_rate": 0.9989583333333333
+    },
+    "NN-NN": {
+      "questions": 300,
+      "sampled": 4800,
+      "correct": 4796,
+      "correct_with_split": 0,
+      "split_required_questions": 0,
+      "kept_unique": 302,
+      "questions_with_none_kept": 0,
+      "pass_rate": 0.9991666666666666
+    },
+    "NN*N": {
+      "questions": 300,
+      "sampled": 4800,
+      "correct": 4720,
+      "correct_with_split": 0,
+      "split_required_questions": 0,
+      "kept_unique": 477,
+      "questions_with_none_kept": 2,
+      "pass_rate": 0.9833333333333333
+    },
+    "NN+N*N": {
+      "questions": 300,
+      "sampled": 4800,
+      "correct": 4794,
+      "correct_with_split": 0,
+      "split_required_questions": 0,
+      "kept_unique": 409,
+      "questions_with_none_kept": 0,
+      "pass_rate": 0.99875
+    },
+    "(NN-NN)*N": {
+      "questions": 300,
+      "sampled": 4800,
+      "correct": 4793,
+      "correct_with_split": 0,
+      "split_required_questions": 0,
+      "kept_unique": 313,
+      "questions_with_none_kept": 0,
+      "pass_rate": 0.9985416666666667
+    },
+    "NN*NN-NN": {
+      "questions": 300,
+      "sampled": 4800,
+      "correct": 4420,
+      "correct_with_split": 3948,
+      "split_required_questions": 0,
+      "kept_unique": 309,
+      "questions_with_none_kept": 9,
+      "pass_rate": 0.9208333333333333
+    }
+  },
+  "device": "cuda",
+  "dtype": "float16",
+  "gpu": "Tesla T4",
+  "peak_allocated_gib": 2.0638465881347656,
+  "total_seconds": 1357.434596949
+}

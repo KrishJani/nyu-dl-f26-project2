@@ -84,6 +84,18 @@ for i in $(seq 1 60); do
   st=$(kaggle datasets status "$KUSER/dl-p2-code" 2>&1 || true)
   [[ "$st" =~ [Rr]eady ]] && break; echo -n "."; sleep 10
 done; echo " $st"
+# "ready" can still describe the PREVIOUS version for a while: wait until the served COMMIT file is this commit
+# (otherwise runner.py stops with "stale code dataset").
+CHK=$(mktemp -d "${TMPDIR:-/tmp}/dl-p2-commit.XXXXXX"); served=""
+echo -n "waiting for the dataset to serve commit $COMMIT"
+for i in $(seq 1 60); do
+  rm -f "$CHK"/COMMIT "$CHK"/COMMIT.zip
+  kaggle datasets download "$KUSER/dl-p2-code" -f COMMIT -p "$CHK" -q >/dev/null 2>&1 || true
+  [[ -f "$CHK/COMMIT.zip" ]] && unzip -oq "$CHK/COMMIT.zip" -d "$CHK"
+  served=$(tr -d '[:space:]' < "$CHK/COMMIT" 2>/dev/null || true)
+  [[ "$served" == "$COMMIT" ]] && break; echo -n "."; sleep 10
+done; echo " $served"; rm -rf "$CHK"
+[[ "$served" == "$COMMIT" ]] || { echo "dataset still serves $served, not $COMMIT: not launching"; exit 1; }
 
 # ---- 3. kernel
 mkdir -p "$STAGE/kernel"

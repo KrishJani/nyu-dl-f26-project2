@@ -11,6 +11,7 @@
 #     bash scripts/run_local.sh eval_run                      # 00 + 30 re-evaluate a finished run's adapter
 #   CONFIG=configs/grpo_v3_rs.yaml bash scripts/run_local.sh rs_grpo   # 00 + 21 rejection sampling + SFT + GRPO
 #   CONFIG=configs/grpo_v8_passrate.yaml bash scripts/run_local.sh passrate_grpo   # 00 + 22 pass rates + filtered GRPO
+#   CONFIG=configs/pending_trace_sft_grpo.yaml bash scripts/run_local.sh trace_sft_grpo   # 00 + 23 traces + SFT + GRPO (PENDING APPROVAL)
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$REPO"
 export ENV_MODE=local SLURM_SUBMIT_DIR="$REPO"
@@ -32,7 +33,8 @@ case "${1:-}" in
   eval_run)      job 00_reward_tests.sbatch && job 30_eval_run.sbatch || rc=$? ;;
   rs_grpo)       job 00_reward_tests.sbatch && job 21_rs_sft_grpo.sbatch || rc=$? ;;
   passrate_grpo) job 00_reward_tests.sbatch && job 22_passrate_grpo.sbatch || rc=$? ;;
-  *) echo "usage: $0 base_eval|starter_grpo|prompt_screen|grpo|eval_run|rs_grpo|passrate_grpo"; exit 2 ;;
+  trace_sft_grpo) job 00_reward_tests.sbatch && job 23_trace_sft_grpo.sbatch || rc=$? ;;   # PENDING APPROVAL
+  *) echo "usage: $0 base_eval|starter_grpo|prompt_screen|grpo|eval_run|rs_grpo|passrate_grpo|trace_sft_grpo"; exit 2 ;;
 esac
 python src/summarize.py >/dev/null && echo && cat results/SUMMARY.md || true
 echo "run_local.sh $1: exit $rc"

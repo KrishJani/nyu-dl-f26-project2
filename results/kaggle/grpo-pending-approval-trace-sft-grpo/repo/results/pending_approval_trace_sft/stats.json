@@ -1,0 +1,24 @@
+{
+  "status": "PENDING APPROVAL",
+  "kind": "sft",
+  "trainable_parameters": 946176,
+  "examples": 1800,
+  "questions": 1800,
+  "questions_used": 1800,
+  "steps": 225,
+  "epochs": 1.0,
+  "first_loss": 0.3467,
+  "last_loss": 0.0014,
+  "seed": 42,
+  "prompt_version": "p9",
+  "rs": "results/pending_approval_trace_sft/traces/rs.jsonl",
+  "sampled_with": {
+    "source": "generated",
+    "prompt_version": "p9",
+    "adapter": null,
+    "require_split": null
+  },
+  "peak_allocated_gib": 6.695557594299316,
+  "gpu": "Tesla T4",
+  "seconds": 94.14290103000002
+}

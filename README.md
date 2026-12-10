@@ -283,6 +283,7 @@ launch.sh eval_run <run> ""`), with the same script and settings as the submissi
 |---|---|
 | grpo_v6 (step 450) | 600/600 identical (byte-identical CSV) |
 | grpo_v7_round (step 150) | 600/600 identical (byte-identical CSV) |
+| trace format B SFT+GRPO, `pending_approval_trace_sft_grpo` (step 300) | 600/600 identical (byte-identical CSV; `OUT=repro`) |
 
 Run-to-run noise in training: grpo_v6 trained again with seed 43 (`configs/grpo_v6_s43.yaml`, nothing else
 changed) reached the same 296/300 at step 450, wrong on exactly the same 4 validation questions as seed 42

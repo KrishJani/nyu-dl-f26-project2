@@ -125,6 +125,9 @@ which shows multiplying by a tens number with digit > 1; it's not in any data sp
 user message (no few-shot turns, no extra system prompt): rules for the order of operations and for splitting a
 2-digit x 2-digit product into tens and ones, one worked example `67 * 38 - 24` with the split on one chained
 line (`67 * 38 = 67 * 30 + 67 * 8 = 2010 + 536 = 2546`; checked, not in any split), then the question.
+`p10` is `p9` with one more rule sentence, "Add large numbers in parts: hundreds first, then the rest.", and the
+example's addition written out in parts (`2010 + 536 = 2010 + 500 + 36 = 2510 + 36 = 2546`, every step checked);
+`configs/grpo_v9_p10.yaml` is grpo_v6 with p10 as the only change.
 Training and inference must use the same version. Validation logs during training include the `NN*NN-NN` split
 usage (`val_log.csv`: split_rate, acc_with_split, acc_without_split).
 

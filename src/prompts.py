@@ -122,7 +122,26 @@ def p9(expression):
     return [{'role': 'user', 'content': P9.format(expression=expression)}]
 
 
-PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5, 'p6': p6, 'p7': p7, 'p8': p8, 'p9': p9}
+# p10: p9 with ONE more rule sentence (add large numbers in parts: hundreds first) and the worked example's
+# addition written out in parts (2010 + 536 = 2010 + 500 + 36 = 2510 + 36 = 2546). Same example expression as p9.
+P10 = ('Work out the expression one step per line. Use the order of operations: brackets first, then '
+       'multiplication, then addition and subtraction. When both numbers in a multiplication have two digits, split '
+       'the second number into tens and ones and add the two products. Add large numbers in parts: hundreds first, '
+       'then the rest. Finish with a last line FINAL: <integer> and nothing after it.\n\n'
+       'Worked example: 67 * 38 - 24\n'
+       '67 * 38 = 67 * 30 + 67 * 8 = 2010 + 536\n'
+       '2010 + 536 = 2010 + 500 + 36 = 2510 + 36 = 2546\n'
+       '2546 - 24 = 2522\n'
+       'FINAL: 2522\n\n'
+       'Now work out: {expression}')
+
+
+def p10(expression):
+    """p9 + 'add large numbers in parts' (one rule sentence) and the example's addition split into parts."""
+    return [{'role': 'user', 'content': P10.format(expression=expression)}]
+
+
+PROMPTS = {'p0': p0, 'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5, 'p6': p6, 'p7': p7, 'p8': p8, 'p9': p9, 'p10': p10}
 ALIASES = {'v0': 'p0'}  # v0 = name used by the first baseline jobs
 
 

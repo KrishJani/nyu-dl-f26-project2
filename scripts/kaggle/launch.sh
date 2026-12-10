@@ -5,6 +5,7 @@
 #   OUT=val_best_rp10 bash scripts/kaggle/launch.sh eval_run grpo_v1 "--override-repetition-penalty 1.0"
 #     re-evaluates a finished Kaggle run (job 30): attaches that run's kernel output (dl-p2-grpo-<run>,
 #     override with SOURCE_KERNEL=<slug>) as input and writes results/<run>/$OUT
+#   DATA=data/test.csv OUT=test_best_repro bash scripts/kaggle/launch.sh eval_run grpo_v6 ""   # test-set re-prediction
 #   bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
 #   PROMPTS="p7 p8" bash scripts/kaggle/launch.sh prompt_screen      # subset screen, key prompt-screen-p7-p8
 #   grpo with init_adapter: results/<run>@best|@final attaches that run's kernel output (dl-p2-grpo-<run>)
@@ -22,7 +23,7 @@ CONFIG="${2:-}"; EXTRA_ARGS="${3:-}"
 COMP=nyu-dl-f26-project-2
 ACCELERATOR="${ACCELERATOR:-NvidiaTeslaT4}"
 SESSION_HOURS="${SESSION_HOURS:-11.5}"
-FROM_RUN=""; OUT="${OUT:-}"; KERNEL_SOURCES=""; PROMPTS="${PROMPTS:-}"
+FROM_RUN=""; OUT="${OUT:-}"; KERNEL_SOURCES=""; PROMPTS="${PROMPTS:-}"; DATA="${DATA:-}"
 case "$EXP" in base_eval|starter_grpo|prompt_screen) ;; grpo|rs_grpo) [[ -n "$CONFIG" ]] || { echo "$EXP needs a config"; exit 2; } ;;
   eval_run) [[ -n "$CONFIG" && -n "$OUT" ]] || { echo "usage: OUT=<subdir> launch.sh eval_run <run_name> \"<eval.py args>\""; exit 2; }
             FROM_RUN="$CONFIG"; CONFIG="" ;;
@@ -85,7 +86,8 @@ python3 - "$STAGE/kernel/runner.py" <<PY
 import json, sys
 src = open('scripts/kaggle/runner.py').read()
 settings = {'experiment': '$EXP', 'config': '$CONFIG', 'extra_args': '''$EXTRA_ARGS''', 'commit': '$COMMIT',
-            'session_hours': float('$SESSION_HOURS'), 'from_run': '$FROM_RUN', 'out': '$OUT', 'prompts': '$PROMPTS'}
+            'session_hours': float('$SESSION_HOURS'), 'from_run': '$FROM_RUN', 'out': '$OUT', 'prompts': '$PROMPTS',
+            'data': '$DATA'}
 assert 'SETTINGS = {}' in src
 open(sys.argv[1], 'w').write(src.replace('SETTINGS = {}', 'SETTINGS = ' + json.dumps(settings), 1))
 PY

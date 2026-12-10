@@ -250,7 +250,23 @@ Kaggle (Tesla T4, fp16) results, validation, 300 rows:
 With p0 the model answers directly (about 6 tokens), so the token budget makes no difference. The unmodified
 `starter/baseline.py predict` gives the same accuracy (140/300 and 141/300).
 
-## Seeds and determinism
+## Reproducibility of the submitted predictions
+
+Greedy decoding in fp16 with padded batches can flip rare near-ties, so we re-ran the test predictions of the two
+models we submitted in **fresh Kaggle sessions** (job 30: `DATA=data/test.csv OUT=test_best_repro
+launch.sh eval_run <run> ""`), with the same script and settings as the submissions:
+`src/eval.py --from-run results/<run> --select best --data data/test.csv`, batch size **8**, **float16**,
+**Tesla T4**, max 128 new tokens, penalty 1.1, prompt p9.
+
+| run (adapter) | submitted file vs fresh re-run |
+|---|---|
+| grpo_v6 (step 450) | 600/600 identical (byte-identical CSV) |
+| grpo_v7_round (step 150) | 600/600 identical (byte-identical CSV) |
+
+Run-to-run noise in training: grpo_v6 trained again with seed 43 (`configs/grpo_v6_s43.yaml`, nothing else
+changed) reached the same 296/300 at step 450, wrong on exactly the same 4 validation questions as seed 42
+(0 fixed, 0 broken).
+
 
 - Training: seed 42 (`transformers.set_seed` + `GRPOConfig(seed=42)` in the starter).
 - Eval: greedy (`do_sample=False`), so no sampling. `CUBLAS_WORKSPACE_CONFIG=:4096:8`, deterministic cuDNN,

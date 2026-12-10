@@ -387,7 +387,7 @@ factor also goes via x10 (`33 * 50 = 33 * 5 * 10` / `33 * 5 = 165` / `165 * 10 =
 every SFT and GRPO setting, is the same as format B. All 1,800 traces match their train labels (asserted); all 300
 `NN*NN-NN` traces use x10 and 274 also split; the longest trace is 92 tokens (format B: 62).
 
-Format C result (Kaggle T4). It ties format B, so it was not submitted (the bar was 299/300):
+Format C result (Kaggle T4). It ties format B on validation:
 - **SFT only:** 295/300. Easy 100%, medium 100%, hard 95%; every template is at 100% except `NN*NN-NN`, which is
   at 45/50. Against format B's SFT only: 1 fixed, 4 broken (exact McNemar p = 0.38).
   - Two of the new errors come from the format itself. For a tens-only second factor (`59 * 80`, `47 * 70`), the
@@ -402,7 +402,10 @@ Format C result (Kaggle T4). It ties format B, so it was not submitted (the bar 
     error). Format B's are 2 wrong products.
   - The x10 lines didn't fix the `78 * 97` question: both formats get `78 * 9` wrong.
   - 92% of groups had zero reward variance; mean gradient norm 0.015.
-- **Test predictions (step 300):** they differ from the submitted format B file on 6 of 600 rows. Not submitted.
+- **Test predictions (step 300):** they differ from the submitted format B file on 6 of 600 rows. Submitted on
+  Dec 11 at the user's request ("gen-trace C SFT+GRPO step300 val 298/300"): public LB **0.98333** = 177/180. That
+  is 1 question more than format B and grpo_v7_round (0.97777 = 176/180) and 1 fewer than grpo_v6
+  (0.98888 = 178/180). 1 public question is 0.00556, so these gaps are within noise.
 
 ## Credits for ideas
 

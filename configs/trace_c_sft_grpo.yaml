@@ -1,14 +1,12 @@
-# PENDING APPROVAL (branch exp/gen-trace-sft; never merged to main, never submitted unless approved).
-# Generated-trace SFT, then GRPO. Idea from github.com/Solvement/nyu-dl-fa26-project2-grpo-arithmetic; own code.
-#   1. traces: src/gen_traces.py writes one step-by-step answer per train.csv question (one operation per line,
-#              tens/ones split when the second factor is two-digit and not a multiple of 10); FINAL == label asserted
-#   2. sft:    new LoRA (grpo_v6's: q,k,v,o r=7, 946,176 params) on those traces, loss on answer tokens only,
-#              1 epoch, lr 1e-4 constant after a short warmup; validation = the SFT-only result
-#   3. grpo:   from the SFT adapter: p9, starter arithmetic_reward, lr 1e-5, dr_grpo, scale_rewards false, beta 0,
-#              G=8, temperature 1.0, 300 steps, validation + adapter snapshot every 50 steps; penalty 1.1 as grpo_v6
-# One job: scripts/slurm/23_trace_sft_grpo.sbatch (Kaggle: launch.sh trace_sft_grpo configs/pending_trace_sft_grpo.yaml).
-status: PENDING APPROVAL
-name: pending_approval_trace_sft_grpo   # GRPO output: results/pending_approval_trace_sft_grpo
+# Format C: format B (configs/trace_b_sft_grpo.yaml) with every tens product also written via x10; nothing else
+# changes (same SFT and GRPO settings):
+#   67 * 38 - 24 -> 67 * 30 = 67 * 3 * 10 / 67 * 3 = 201 / 201 * 10 = 2010 / 67 * 8 = 536 / 2010 + 536 = 2546 /
+#                   2546 - 24 = 2522 / FINAL: 2522
+#   (a tens-only factor, e.g. 33 * 50, also goes via x10: 33 * 50 = 33 * 5 * 10 / 33 * 5 = 165 / 165 * 10 = 1650)
+# Idea (generated-trace SFT, then GRPO) from github.com/Solvement/nyu-dl-fa26-project2-grpo-arithmetic; own code.
+# One job: scripts/slurm/23_trace_sft_grpo.sbatch (Kaggle: launch.sh trace_sft_grpo configs/trace_c_sft_grpo.yaml).
+note: SFT targets generated with Python for train questions; approved by the professor on Dec 11, 2026
+name: trace_c_sft_grpo   # GRPO output: results/trace_c_sft_grpo
 seed: 42
 
 prompt_version: p9           # as grpo_v6
@@ -57,14 +55,15 @@ eval:                               # greedy validation during training (evaluat
   batch: 8                          # same as the submissions
   repetition_penalty: 1.1           # as grpo_v6 (validation + test inference)
 
-init_adapter: results/pending_approval_trace_sft/adapter   # written by step 2
+init_adapter: results/trace_c_sft/adapter   # written by step 2
 
 traces:
-  out_dir: results/pending_approval_trace_sft/traces       # rs.jsonl + stats.json (train.csv only)
+  format: C                         # src/gen_traces.py: B = tens/ones split; C = B + every tens product via x10
+  out_dir: results/trace_c_sft/traces       # rs.jsonl + stats.json (train.csv only)
 
 sft:                                # src/sft_warmstart.py: new LoRA from the base model, lora: section above
-  output_dir: results/pending_approval_trace_sft   # adapter/ (SFT-only model), val/ (its validation result)
-  data: results/pending_approval_trace_sft/traces/rs.jsonl
+  output_dir: results/trace_c_sft   # adapter/ (SFT-only model), val/ (its validation result)
+  data: results/trace_c_sft/traces/rs.jsonl
   learning_rate: 1.0e-4
   epochs: 1
   batch_size: 8                     # 1,800 traces -> 225 optimizer steps

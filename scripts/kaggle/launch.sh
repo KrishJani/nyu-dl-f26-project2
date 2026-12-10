@@ -8,7 +8,7 @@
 #   DATA=data/test.csv OUT=test_best_repro bash scripts/kaggle/launch.sh eval_run grpo_v6 ""   # test-set re-prediction
 #   bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
 #   bash scripts/kaggle/launch.sh passrate_grpo configs/grpo_v8_passrate.yaml   # job 22; attaches rs.from_run's output
-#   bash scripts/kaggle/launch.sh trace_sft_grpo configs/pending_trace_sft_grpo.yaml  # job 23 (PENDING APPROVAL)
+#   bash scripts/kaggle/launch.sh trace_sft_grpo configs/trace_b_sft_grpo.yaml  # job 23 (format B; trace_c_sft_grpo.yaml = format C)
 #   PROMPTS="p7 p8" bash scripts/kaggle/launch.sh prompt_screen      # subset screen, key prompt-screen-p7-p8
 #   grpo with init_adapter: results/<run>@best|@final attaches that run's kernel output (dl-p2-grpo-<run>)
 #     job 21 (rejection sampling + SFT + GRPO); with rs.source: adapter, attaches rs.from_run's kernel output

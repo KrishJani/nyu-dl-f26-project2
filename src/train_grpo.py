@@ -299,9 +299,9 @@ def main():
         cfg['dry_run'] = {'device': a.device, 'limit_train': a.limit_train, 'limit_val': a.limit_val}
     out = (REPO / cfg['output_dir']).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    if cfg.get('status'):   # e.g. PENDING APPROVAL: in the log, the folder and stats.json
-        print(f"##### {cfg['status']}")
-        (out / 'PENDING_APPROVAL.txt' if 'PENDING' in cfg['status'] else out / 'STATUS.txt').write_text(cfg['status'] + '\n')
+    if cfg.get('note'):   # e.g. how the SFT targets were made and their approval: in the log, the folder, stats.json
+        print(f"##### {cfg['note']}")
+        (out / 'NOTE.txt').write_text(cfg['note'] + '\n')
     seed = int(cfg.get('seed', 42))
     pv = cfg['prompt_version']
     assert pv in versions(), f'unknown prompt_version {pv}'
@@ -440,7 +440,7 @@ def main():
     tok.save_pretrained(str(out / 'adapter'))
     vals = [h for h in trainer.state.log_history if 'val/all' in h]
     best = max(vals, key=lambda h: (h['val/all'], h['step'])) if vals else {}  # ties -> later step
-    stats = {'status': cfg.get('status'), 'trainable_parameters': n, 'seconds_this_session': seconds, 'resumed_from': last_ckpt,
+    stats = {'note': cfg.get('note'), 'trainable_parameters': n, 'seconds_this_session': seconds, 'resumed_from': last_ckpt,
              'peak_allocated_gib': torch.cuda.max_memory_allocated() / 2**30 if a.device == 'cuda' else None,
              'gpu': torch.cuda.get_device_name() if a.device == 'cuda' else 'cpu',
              'steps': trainer.state.global_step, 'seed': seed, 'prompt_version': pv,

@@ -387,6 +387,23 @@ factor also goes via x10 (`33 * 50 = 33 * 5 * 10` / `33 * 5 = 165` / `165 * 10 =
 every SFT and GRPO setting, is the same as format B. All 1,800 traces match their train labels (asserted); all 300
 `NN*NN-NN` traces use x10 and 274 also split; the longest trace is 92 tokens (format B: 62).
 
+Format C result (Kaggle T4). It ties format B, so it was not submitted (the bar was 299/300):
+- **SFT only:** 295/300. Easy 100%, medium 100%, hard 95%; every template is at 100% except `NN*NN-NN`, which is
+  at 45/50. Against format B's SFT only: 1 fixed, 4 broken (exact McNemar p = 0.38).
+  - Two of the new errors come from the format itself. For a tens-only second factor (`59 * 80`, `47 * 70`), the
+    model added a ones product that isn't there (`59 * 10 = 590`). Only 26 of the 300 `NN*NN-NN` training
+    traces have no ones line.
+  - The other errors: 1 wrong product (`78 * 9 = 682`), 1 wrong addition (`1260 + 42 = 1292`) and 1 wrong
+    subtraction.
+- **SFT + GRPO:** 295 -> 297 -> 298 (step 100) -> 297 -> 297 -> 298 -> 298 at steps 0-300; step 300 was selected
+  (ties go to the later step). GRPO fixed both of the extra-ones-product errors.
+  - Against format B's SFT + GRPO: 1 fixed, 1 broken (p = 1).
+  - Its errors are 1 wrong product (`78 * 9 = 682`) and 1 wrong addition (`1260 + 42 = 1202`; v6 makes the same
+    error). Format B's are 2 wrong products.
+  - The x10 lines didn't fix the `78 * 97` question: both formats get `78 * 9` wrong.
+  - 92% of groups had zero reward variance; mean gradient norm 0.015.
+- **Test predictions (step 300):** they differ from the submitted format B file on 6 of 600 rows. Not submitted.
+
 ## Credits for ideas
 
 Three ideas come from a friend's public repository, **github.com/NeelGaji/qwen-arith-grpo**. We wrote our own

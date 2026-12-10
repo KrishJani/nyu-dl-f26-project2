@@ -268,6 +268,13 @@ With p0 the model answers directly (about 6 tokens), so the token budget makes n
 - BF16 on Ampere+ GPUs, FP16 on V100/T4 (starter rule). Results can differ slightly between GPU types, so
   `stats.json` records the GPU.
 
+## Report figures (`notebooks/report_figures.ipynb`)
+
+Summary table, training curves, tens/ones split usage, successes and failures, paired McNemar comparisons and the
+final model's parameter count (read from the adapter file) and validation accuracy. It only reads the output files
+of finished runs (`matplotlib`, no GPU); figures go to `notebooks/figures/`. The cell that prints example
+validation completions is committed without output (validation questions stay out of git).
+
 ## Diagnostics: paired comparison and step-level errors
 
 - Prompt screen split report: for `NN*NN-NN` rows, how often the completion uses the tens/ones split (a

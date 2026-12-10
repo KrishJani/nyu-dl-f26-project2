@@ -190,7 +190,28 @@ steps 100 and 150 (selected: 150), 296/300 at step 300. Against v6: 1 question f
 p = 1), so the second round is within noise. The 3 remaining errors are all `NN*NN-NN` with the split used: one
 wrong partial product, two wrong additions.
 
-## Rejection-sampling SFT warm start (job 21, `configs/grpo_v3_rs.yaml`)
+## Pass-rate-filtered GRPO round (job 22, `configs/grpo_v8_passrate.yaml`)
+
+A group whose G completions all get the same reward has zero advantage, so GRPO learns nothing from it; with v6
+most groups are like that. One job (`scripts/slurm/22_passrate_grpo.sbatch`; Kaggle:
+`launch.sh passrate_grpo configs/grpo_v8_passrate.yaml`, which attaches grpo_v6's kernel output):
+
+1. `src/rs_collect.py` with `rs.source: adapter`: 16 completions for every **train.csv** question from grpo_v6's
+   best adapter, sampled as in training (p9, temperature 1.0, penalty 1.1). Each is scored with the starter's
+   `arithmetic_reward`; the pass rate is the fraction scoring 1.0 (`passrate/rs.jsonl`, `passrate/stats.json`).
+2. `select_by_passrate` in `src/train_grpo.py` (`data.passrate`): keep the questions with 0 < pass rate < 1,
+   plus a fixed 10% of the always-correct questions per template (seeded, rounded half up) so the run keeps
+   seeing problems it already solves. Always-wrong questions are dropped. Counts per template go to
+   `passrate_selection.json` and the run's `stats.json`. Unit tests: `tests/test_passrate.py`.
+3. GRPO from grpo_v6's best adapter on that set: `loss_type: dr_grpo` (TRL 0.18.1: token losses summed and
+   divided by batch size x `max_completion_length`, so long and short completions are weighted alike), beta 0,
+   G = 16 (4 questions x 16 = 64 completions per step), lr 1e-5, 200 steps, validation every 25 steps.
+   Everything else is v6 (p9, LoRA q,k,v,o r=7, `scale_rewards: true`, penalty 1.1).
+
+Difficulty and template are never used here; the selection uses only the model's own success rate on train
+labels. A question that stays always-correct during training still has zero advantage, so the anchors only
+contribute a gradient once the policy starts failing them.
+
 
 One job, three steps (`scripts/slurm/21_rs_sft_grpo.sbatch`; Kaggle: `launch.sh rs_grpo configs/grpo_v3_rs.yaml`):
 
@@ -273,6 +294,12 @@ Prompt **p9** and grpo_v6 follow an observation in another team's public experim
 message, with the tens/ones split written as one chained line, led the model to use the split and to train
 past the plateau that multi-turn few-shot prompts reached, and untrained accuracy did not predict trained
 accuracy. p9's wording is our own; no text or code was copied.
+
+grpo_v8_passrate combines two published ideas, in our own code: training only on questions the current policy
+sometimes but not always solves, from **github.com/breeze215/qwen-arithmetic-grpo**, and DAPO's dynamic
+sampling, which drops all-correct and all-wrong groups (Yu et al., 2025, *DAPO: An Open-Source LLM Reinforcement
+Learning System at Scale*, arXiv:2503.14476). The `dr_grpo` loss is TRL's implementation of Dr. GRPO (Liu et al.,
+2025, *Understanding R1-Zero-Like Training: A Critical Perspective*, arXiv:2503.20783).
 
 ## Use of AI coding assistants
 

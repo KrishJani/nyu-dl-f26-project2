@@ -322,6 +322,34 @@ validation completions is committed without output (validation questions stay ou
   Analysis only: Python checks the model's written steps after the fact; it's never used to make predictions.
   Tested by `tests/test_analyze_steps.py` (job 00).
 
+## PENDING APPROVAL: generated-trace SFT, then GRPO (branch `exp/gen-trace-sft`, job 23)
+
+**Status: PENDING APPROVAL.** This experiment waits for the professor's approval. It lives only on the branch
+`exp/gen-trace-sft`. It is not merged into main, and its predictions are not submitted. Every output folder has a
+`PENDING_APPROVAL.txt`, every stats.json has `"status": "PENDING APPROVAL"`, and the job logs print the same label.
+It needs approval because its training targets are worked solutions whose steps Python computes. They are built
+for train.csv questions only, and inference is unchanged: greedy decoding, prompt p9, the fixed parser, and no
+arithmetic code.
+
+`configs/pending_trace_sft_grpo.yaml`; one job, `scripts/slurm/23_trace_sft_grpo.sbatch` (Kaggle:
+`launch.sh trace_sft_grpo configs/pending_trace_sft_grpo.yaml`):
+
+1. **Traces** (`src/gen_traces.py`): one answer per train.csv question, one operation per line. Brackets come first,
+   then multiplication, then addition and subtraction, and the last line is `FINAL: <answer>`. A product is split
+   into tens and ones only when its second factor has two digits and is not a multiple of 10: `67 * 38 - 24` ->
+   `67 * 30 = 2010` / `67 * 8 = 536` / `2010 + 536 = 2546` / `2546 - 24 = 2522` / `FINAL: 2522`. The code
+   asserts that every trace's FINAL equals the train label and scores 1.0 with the starter's `arithmetic_reward`.
+   All 1,800 traces pass. 274 of them are split; the other 26 `NN*NN-NN` rows have a second factor that is a
+   multiple of 10. validation.csv and test.csv are not read.
+2. **SFT** (`src/sft_warmstart.py`): a new LoRA with grpo_v6's settings (q,k,v,o, r=7, 946,176 parameters,
+   asserted <= 1M). Prompt p9; the loss covers the answer tokens only (the prompt is masked); 1 epoch, batch 8
+   (225 steps), lr 1e-4, constant after a 5% warmup. The SFT-only adapter is evaluated on validation with
+   `src/eval.py` (greedy, 128 tokens, batch 8, penalty 1.1, as the submissions were).
+3. **GRPO** from the SFT adapter: p9, the starter `arithmetic_reward`, lr 1e-5 (linear decay), `loss_type: dr_grpo`,
+   `scale_rewards: false`, beta 0, G=8, temperature 1.0, 300 steps of 4 prompts. Validation runs and an adapter
+   snapshot is saved every 50 steps. The repetition penalty is 1.1 in training and evaluation, as in grpo_v6. Test
+   predictions are written for the best checkpoint and are **not submitted**.
+
 ## Credits for ideas
 
 Three ideas come from a friend's public repository, **github.com/NeelGaji/qwen-arith-grpo**. We wrote our own
@@ -341,6 +369,10 @@ sometimes but not always solves, from **github.com/breeze215/qwen-arithmetic-grp
 sampling, which drops all-correct and all-wrong groups (Yu et al., 2025, *DAPO: An Open-Source LLM Reinforcement
 Learning System at Scale*, arXiv:2503.14476). The `dr_grpo` loss is TRL's implementation of Dr. GRPO (Liu et al.,
 2025, *Understanding R1-Zero-Like Training: A Critical Perspective*, arXiv:2503.20783).
+
+The PENDING APPROVAL generated-trace experiment (SFT on step-by-step traces for the train questions, then GRPO)
+follows **github.com/Solvement/nyu-dl-fa26-project2-grpo-arithmetic**. The code (`src/gen_traces.py`, job 23) is
+our own.
 
 ## Use of AI coding assistants
 

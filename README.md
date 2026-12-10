@@ -212,6 +212,13 @@ Difficulty and template are never used here; the selection uses only the model's
 labels. A question that stays always-correct during training still has zero advantage, so the anchors only
 contribute a gradient once the policy starts failing them.
 
+Result (Kaggle T4): of 1,800 train questions, 116 had 0 < pass rate < 1 (71 of them `NN*NN-NN`, 24 `NN*N`),
+11 were always wrong and 1,673 always right; with 167 anchors, 283 questions were kept
+(NN+NN 34, NN-NN 34, NN*N 51, NN+N*N 35, (NN-NN)*N 36, NN*NN-NN 93). Validation stayed at 296/300 at every
+check (steps 0-200), wrong on the same 4 questions as grpo_v6; 17 of 300 completions changed wording. Even on
+the filtered set 82% of groups had zero reward variance (mean sampled reward 0.96), and gradient norms were
+about 0.1 (v6: 0.25), so with lr 1e-5 the round barely moved the policy.
+
 
 One job, three steps (`scripts/slurm/21_rs_sft_grpo.sbatch`; Kaggle: `launch.sh rs_grpo configs/grpo_v3_rs.yaml`):
 

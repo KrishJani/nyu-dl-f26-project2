@@ -375,7 +375,8 @@ Result (Kaggle T4):
     same `57 * 70` error).
 - **Test predictions:** written for step 300 (batch 8, float16, T4). They differ from v6's and from v7's
   submitted CSVs on 8 of 600 rows each. **Submitted on Dec 11** ("gen-trace SFT+GRPO step300 val 298/300"):
-  public LB **0.97777**, the same as grpo_v7_round (grpo_v6: 0.98888; one question on the ~90 public questions).
+  public LB **0.97777** (176/180), the same as grpo_v7_round (grpo_v6: 0.98888 = 178/180, 2 questions more; the public
+  LB is 180 questions, 30% of the 600 test questions, so 1 question = 0.00556).
 
 **Format C** (`configs/trace_c_sft_grpo.yaml`): format B, and every tens product with a two-digit second factor is
 also written via x10 (T = the tens digit): `a * T0 = a * T * 10`, `a * T = x`, `x * 10 = y`, then the ones

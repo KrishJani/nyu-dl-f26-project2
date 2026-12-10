@@ -25,3 +25,4 @@ results/**
 !results/SUMMARY.md
 !results/**/predictions.csv
 !results/**/stats.json
+!results/**/PENDING_APPROVAL.txt

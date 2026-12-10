@@ -1,0 +1,71 @@
+# GRPO v8_passrate: a second GRPO round from grpo_v6's best adapter on a pass-rate-filtered train set.
+#   1. src/rs_collect.py (rs: below): 16 samples per train.csv question from v6@best (p9, T=1.0, penalty 1.1)
+#   2. keep questions with 0 < pass rate < 1, plus a fixed 10% sample of always-correct ones (data.passrate)
+#   3. GRPO on that set: Dr. GRPO loss, beta 0, G=16, lr 1e-5, 200 steps, validation every 25 steps
+# Everything else = grpo_v6 (p9, LoRA q,k,v,o r=7, penalty 1.1, scale_rewards true).
+# Ideas: github.com/breeze215/qwen-arithmetic-grpo and DAPO's dynamic sampling (README, "Credits for ideas").
+# Job: scripts/slurm/22_passrate_grpo.sbatch; Kaggle: launch.sh passrate_grpo configs/grpo_v8_passrate.yaml
+# Every key can be overridden from the command line: --set grpo.learning_rate=5e-5
+name: grpo_v8_passrate
+seed: 42
+
+# One fixed template for training AND inference (src/prompts.py). Pick from the prompt screen.
+prompt_version: p9
+
+lora:
+  r: 7
+  alpha: 14                  # 2 x r, as in the starter
+  dropout: 0.0
+  target_modules: [q_proj, k_proj, v_proj, o_proj]   # r=7 -> 946,176 trainable params (cap 1,000,000)
+
+grpo:                        # keys map 1:1 onto trl 0.18.1 GRPOConfig fields
+  num_generations: 16               # v8: G=16 (v6: 8)
+  per_device_train_batch_size: 16   # completions per micro-batch (1 prompt x 16 generations)
+  gradient_accumulation_steps: 4    # -> 64 completions = 4 prompts per optimizer step (as in v6)
+  num_train_epochs: 1
+  max_steps: 200                    # v8: 200 steps x 4 prompts (cycles the kept set if it is smaller)
+  max_completion_length: 128
+  temperature: 1.0
+  top_p: 1.0
+  top_k: null
+  repetition_penalty: 1.1           # sampling penalty during training (TRL default 1.0)
+  learning_rate: 1.0e-5            # v8 (v6: 1e-4)
+  lr_scheduler_type: linear
+  warmup_ratio: 0.0
+  max_grad_norm: 1.0
+  beta: 0.0                         # no KL -> no reference model
+  loss_type: dr_grpo                # v8: token losses summed / (batch x max_completion_length) (trl 0.18.1)
+  scale_rewards: true
+  mask_truncated_completions: false
+  extra: {}                         # any other GRPOConfig field, passed through (validated)
+
+data:
+  curriculum: false                 # true: easy -> medium -> hard each epoch (disables shuffling)
+  oversample_template: null         # e.g. "NN*NN-NN"
+  oversample_factor: 1              # total copies of each row of that template (2 = doubled)
+  passrate:                         # v8: pass-rate filter from step 1's rs.jsonl (src/train_grpo.py select_by_passrate)
+    file: results/grpo_v8_passrate/passrate/rs.jsonl
+    always_correct_frac: 0.1        # fixed seeded sample of always-correct questions, per template (anti-forgetting)
+
+checkpoint:
+  save_steps: 50
+  save_total_limit: 2
+  stop_margin_minutes: 10           # checkpoint + requeue this long before the SLURM time limit
+
+eval:                               # greedy validation during training (evaluation only)
+  every_steps: 25                   # v8 (v6: 50)
+  at_start: true
+  max_new_tokens: 128
+  batch: 8                          # same as eval.py, so numbers are comparable
+  repetition_penalty: 1.1           # validation + test inference; null = same as grpo.repetition_penalty
+
+init_adapter: results/grpo_v6@best          # v8: start from grpo_v6's best-by-validation snapshot
+
+rs:                                 # step 1 (src/rs_collect.py): pass rates on train.csv only
+  source: adapter                   # sample from a finished run's adapter ...
+  from_run: results/grpo_v6         # ... = the policy GRPO starts from (checked against init_adapter)
+  select: best
+  templates: all
+  k: 16                             # samples per question; sampling settings = v6's grpo: (T=1.0, penalty 1.1)
+  require_split: false
+  out_dir: results/grpo_v8_passrate/passrate

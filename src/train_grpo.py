@@ -28,6 +28,9 @@ Config option init_adapter: <path to a LoRA adapter dir>, or results/<run>@best|
 adapter (same lora: config, asserted) instead of a fresh LoRA, e.g. the SFT warm start of src/sft_warmstart.py
 (configs/grpo_v3_rs.yaml) or another run's best snapshot (configs/grpo_v7_round.yaml).
 Config option data.difficulties: [medium, hard]: train only on rows of these difficulty levels.
+Config option data.passrate: {file: <rs_collect.py rs.jsonl>, always_correct_frac: 0.1}: keep only train questions
+the sampling policy solved sometimes but not always (0 < n_correct < K), plus a fixed, seeded sample of the
+always-solved ones (per template); always-failed ones are dropped (configs/grpo_v8_passrate.yaml).
 
 Exit code 3 = stopped early to checkpoint (deadline or SIGTERM); the sbatch requeues.
 """
@@ -118,6 +121,39 @@ def build_train_rows(rows, cfg, seed):
         rng.shuffle(rows)
         rows.sort(key=lambda r: rank[r['difficulty']])
     return rows
+
+
+def select_by_passrate(rows, spec, seed):
+    """Pass-rate filter (data.passrate). Pass rates come from src/rs_collect.py run on train.csv with the policy
+    GRPO starts from: n_correct of n_sampled completions got the starter reward 1.0. Groups that are always right
+    or always wrong have zero reward variance, so GRPO learns nothing from them; we keep the mixed ones plus
+    always_correct_frac x always-correct questions (rounded half up) per template, drawn with random.Random(seed) from the
+    id-sorted list (a fixed anchor set against forgetting). Returns (rows in their original order, report)."""
+    path = REPO / spec['file']
+    qs = {q['id']: q for q in map(json.loads, path.read_text().splitlines())}
+    missing = [r['id'] for r in rows if r['id'] not in qs]
+    assert not missing, f'{len(missing)} train questions have no pass rate in {path} (e.g. {missing[:3]})'
+    frac = float(spec.get('always_correct_frac', 0.1))
+    rng = random.Random(seed)
+    keep, report = set(), {'file': spec['file'], 'always_correct_frac': frac, 'seed': seed,
+                           'k': sorted({qs[r['id']]['n_sampled'] for r in rows}), 'by_template': {}}
+    for t, _ in TEMPLATES:
+        rt = sorted((r for r in rows if template_of(r['expression']) == t), key=lambda r: r['id'])
+        if not rt:
+            continue
+        nc = {r['id']: (qs[r['id']]['n_correct'], qs[r['id']]['n_sampled']) for r in rt}
+        mixed = [r['id'] for r in rt if 0 < nc[r['id']][0] < nc[r['id']][1]]
+        always = [r['id'] for r in rt if nc[r['id']][0] == nc[r['id']][1]]
+        anchors = rng.sample(always, int(frac * len(always) + 0.5))   # round half up (round() is half-to-even)
+        keep |= set(mixed) | set(anchors)
+        report['by_template'][t] = {
+            'questions': len(rt), 'always_wrong': sum(nc[i][0] == 0 for i in nc), 'mixed': len(mixed),
+            'always_correct': len(always), 'anchors_kept': len(anchors), 'kept': len(mixed) + len(anchors),
+            'mean_pass_rate': sum(c / n for c, n in nc.values()) / len(nc)}
+    bt = report['by_template'].values()
+    report['total'] = {k: sum(v[k] for v in bt) for k in ('questions', 'always_wrong', 'mixed', 'always_correct',
+                                                          'anchors_kept', 'kept')}
+    return [r for r in rows if r['id'] in keep], report
 
 
 # ---------------------------------------------------------------- logs / plot
@@ -288,7 +324,12 @@ def main():
     # ---- data: train.csv only
     train_path = DATA / 'train.csv'
     assert train_path.name == 'train.csv'
-    train_rows = build_train_rows(read_csv(train_path, a.limit_train), cfg, seed)
+    raw_rows, passrate = read_csv(train_path, a.limit_train), None
+    if cfg.get('data', {}).get('passrate'):   # keep questions with 0 < pass rate < 1 (+ a fixed anchor sample)
+        raw_rows, passrate = select_by_passrate(raw_rows, cfg['data']['passrate'], seed)
+        (out / 'passrate_selection.json').write_text(json.dumps(passrate, indent=2))
+        print('Pass-rate selection:', json.dumps(passrate, indent=2))
+    train_rows = build_train_rows(raw_rows, cfg, seed)
     val_rows = read_csv(DATA / 'validation.csv', a.limit_val)
     ds = Dataset.from_list([{'prompt': build_messages(pv, r['expression']), 'answer': int(r['answer'])}
                             for r in train_rows])
@@ -401,7 +442,8 @@ def main():
              'gpu': torch.cuda.get_device_name() if a.device == 'cuda' else 'cpu',
              'steps': trainer.state.global_step, 'seed': seed, 'prompt_version': pv,
              'init_adapter': cfg.get('init_adapter'), 'reward': reward_fn.__name__,
-             'train_rows': len(train_rows), 'completions_per_step': per_step, 'max_prompt_length': max_prompt,
+             'train_rows': len(train_rows), 'passrate_selection': passrate,
+             'completions_per_step': per_step, 'max_prompt_length': max_prompt,
              'inference_repetition_penalty': cfg['eval']['repetition_penalty'],
              'final_val': vals[-1] if vals else None,
              'best_val_step': best.get('step'), 'best_val_all': best.get('val/all'),

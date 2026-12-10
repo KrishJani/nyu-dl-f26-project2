@@ -7,6 +7,7 @@
 #     override with SOURCE_KERNEL=<slug>) as input and writes results/<run>/$OUT
 #   DATA=data/test.csv OUT=test_best_repro bash scripts/kaggle/launch.sh eval_run grpo_v6 ""   # test-set re-prediction
 #   bash scripts/kaggle/launch.sh rs_grpo configs/grpo_v3_rs.yaml
+#   bash scripts/kaggle/launch.sh passrate_grpo configs/grpo_v8_passrate.yaml   # job 22; attaches rs.from_run's output
 #   PROMPTS="p7 p8" bash scripts/kaggle/launch.sh prompt_screen      # subset screen, key prompt-screen-p7-p8
 #   grpo with init_adapter: results/<run>@best|@final attaches that run's kernel output (dl-p2-grpo-<run>)
 #     job 21 (rejection sampling + SFT + GRPO); with rs.source: adapter, attaches rs.from_run's kernel output
@@ -18,13 +19,13 @@
 # Then: bash scripts/kaggle/fetch.sh <key>   (key is printed at the end)
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$REPO"
-EXP="${1:?usage: launch.sh <base_eval|starter_grpo|prompt_screen|grpo|eval_run|rs_grpo> [config|run] [extra_args]}"
+EXP="${1:?usage: launch.sh <base_eval|starter_grpo|prompt_screen|grpo|eval_run|rs_grpo|passrate_grpo> [config|run] [extra_args]}"
 CONFIG="${2:-}"; EXTRA_ARGS="${3:-}"
 COMP=nyu-dl-f26-project-2
 ACCELERATOR="${ACCELERATOR:-NvidiaTeslaT4}"
 SESSION_HOURS="${SESSION_HOURS:-11.5}"
 FROM_RUN=""; OUT="${OUT:-}"; KERNEL_SOURCES=""; PROMPTS="${PROMPTS:-}"; DATA="${DATA:-}"
-case "$EXP" in base_eval|starter_grpo|prompt_screen) ;; grpo|rs_grpo) [[ -n "$CONFIG" ]] || { echo "$EXP needs a config"; exit 2; } ;;
+case "$EXP" in base_eval|starter_grpo|prompt_screen) ;; grpo|rs_grpo|passrate_grpo) [[ -n "$CONFIG" ]] || { echo "$EXP needs a config"; exit 2; } ;;
   eval_run) [[ -n "$CONFIG" && -n "$OUT" ]] || { echo "usage: OUT=<subdir> launch.sh eval_run <run_name> \"<eval.py args>\""; exit 2; }
             FROM_RUN="$CONFIG"; CONFIG="" ;;
   *) echo "unknown experiment $EXP"; exit 2 ;; esac
@@ -37,16 +38,19 @@ COMMIT=$(git rev-parse --short HEAD)
 
 # key / kernel slug: hyphens only (Kaggle derives the slug from the title)
 KEY="${EXP//_/-}"
-if [[ "$EXP" == grpo || "$EXP" == rs_grpo ]]; then
+if [[ "$EXP" == grpo || "$EXP" == rs_grpo || "$EXP" == passrate_grpo ]]; then
   NAME=$(sed -n 's/^name: *\([^ #]*\).*/\1/p' "$CONFIG"); [[ "$EXTRA_ARGS" =~ name=([^ ]+) ]] && NAME="${BASH_REMATCH[1]}"
   KEY="grpo-${NAME//_/-}"
 fi
-if [[ "$EXP" == rs_grpo ]] && grep -qE '^  source: *adapter' "$CONFIG"; then   # sampler adapter = a Kaggle kernel output
+if [[ "$EXP" == rs_grpo || "$EXP" == passrate_grpo ]] && grep -qE '^  source: *adapter' "$CONFIG"; then   # sampler adapter = a Kaggle kernel output
   FROM_RUN=$(sed -n 's/^  from_run: *results\/\([^ #]*\).*/\1/p' "$CONFIG")
   [[ -n "$FROM_RUN" ]] || { echo "no 'rs.from_run: results/<run>' in $CONFIG"; exit 2; }
 fi
-if [[ "$EXP" == grpo ]] && grep -qE '^init_adapter: *results/[^ #]+@(best|final)' "$CONFIG"; then
-  FROM_RUN=$(sed -n 's/^init_adapter: *results\/\([^ #@]*\)@.*/\1/p' "$CONFIG")   # its Kaggle kernel output
+if [[ "$EXP" == grpo || "$EXP" == passrate_grpo ]] && grep -qE '^init_adapter: *results/[^ #]+@(best|final)' "$CONFIG"; then
+  INIT_RUN=$(sed -n 's/^init_adapter: *results\/\([^ #@]*\)@.*/\1/p' "$CONFIG")   # its Kaggle kernel output
+  # One kernel output can be attached and staged: the sampler run and the init run must be the same.
+  [[ -z "$FROM_RUN" || "$FROM_RUN" == "$INIT_RUN" ]] || { echo "rs.from_run ($FROM_RUN) != init_adapter run ($INIT_RUN)"; exit 2; }
+  FROM_RUN="$INIT_RUN"
 fi
 [[ "$EXP" == prompt_screen && -n "$PROMPTS" ]] && KEY="prompt-screen-${PROMPTS// /-}"
 [[ "$EXP" == eval_run ]] && KEY="eval-${FROM_RUN//_/-}-${OUT//_/-}"

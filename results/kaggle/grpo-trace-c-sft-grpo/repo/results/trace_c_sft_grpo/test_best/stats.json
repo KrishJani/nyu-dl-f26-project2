@@ -1,0 +1,47 @@
+{
+  "data": "data/test.csv",
+  "adapter": "results/trace_c_sft_grpo/adapters/step_00300",
+  "max_new_tokens": 128,
+  "prompt_version": "p9",
+  "batch": 8,
+  "from_run": "results/trace_c_sft_grpo",
+  "select": "best",
+  "selected_step": 300,
+  "overrides": {},
+  "repetition_penalty": 1.1,
+  "n_rows": 600,
+  "accuracy": {},
+  "accuracy_by_template": {},
+  "invalid_rate": 0.0,
+  "format_fail_rate": 0.0,
+  "truncated_rate": 0.0,
+  "mean_gen_tokens": 31.393333333333334,
+  "split_NNxNN-NN": null,
+  "lora_parameters": 946176,
+  "device": "cuda",
+  "dtype": "float16",
+  "gpu": "Tesla T4",
+  "peak_allocated_gib": 1.0348167419433594,
+  "generation_seconds": 410.94393665699954,
+  "total_seconds": 413.5542723039998,
+  "generation_config": {
+    "do_sample": true,
+    "temperature": 0.7,
+    "top_k": 20,
+    "top_p": 0.8,
+    "repetition_penalty": 1.1,
+    "pad_token_id": 151643,
+    "eos_token_id": [
+      151645,
+      151643
+    ]
+  },
+  "versions": {
+    "python": "3.11.18",
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "transformers": "4.52.4",
+    "peft": "0.15.2"
+  },
+  "seed": 0
+}

@@ -1,0 +1,28 @@
+{
+  "note": "SFT targets generated with Python for train questions; approved by the professor on Dec 11, 2026",
+  "kind": "generated_traces",
+  "format": "C",
+  "source": "generated",
+  "data": "data/train.csv",
+  "prompt_version": "p9",
+  "questions": 1800,
+  "all_match_label": true,
+  "per_template": {
+    "NN*NN-NN": 300,
+    "NN+N*N": 300,
+    "NN-NN": 300,
+    "NN+NN": 300,
+    "NN*N": 300,
+    "(NN-NN)*N": 300
+  },
+  "split_traces": 274,
+  "x10_traces": 300,
+  "split_but_first_factor_tens": 27,
+  "operation_lines_histogram": {
+    "1": 900,
+    "2": 600,
+    "4": 26,
+    "6": 274
+  },
+  "idea": "github.com/Solvement/nyu-dl-fa26-project2-grpo-arithmetic"
+}

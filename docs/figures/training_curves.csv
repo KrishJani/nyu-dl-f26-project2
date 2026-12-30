@@ -1,0 +1,31 @@
+run,label,step,val_correct,val_total,split_used,split_total
+grpo_v1,Few-shot prompt,0,239,300,0,42
+grpo_v1,Few-shot prompt,50,273,300,0,42
+grpo_v1,Few-shot prompt,100,271,300,0,42
+grpo_v1,Few-shot prompt,150,280,300,0,42
+grpo_v1,Few-shot prompt,200,278,300,0,42
+grpo_v1,Few-shot prompt,250,281,300,0,42
+grpo_v1,Few-shot prompt,300,279,300,0,42
+grpo_v1,Few-shot prompt,350,282,300,0,42
+grpo_v1,Few-shot prompt,400,281,300,0,42
+grpo_v1,Few-shot prompt,450,281,300,0,42
+grpo_v6,Strategy prompt,0,144,300,36,42
+grpo_v6,Strategy prompt,50,285,300,42,42
+grpo_v6,Strategy prompt,100,292,300,41,42
+grpo_v6,Strategy prompt,150,277,300,41,42
+grpo_v6,Strategy prompt,200,293,300,41,42
+grpo_v6,Strategy prompt,250,295,300,41,42
+grpo_v6,Strategy prompt,300,296,300,41,42
+grpo_v6,Strategy prompt,350,295,300,41,42
+grpo_v6,Strategy prompt,400,296,300,41,42
+grpo_v6,Strategy prompt,450,296,300,41,42
+grpo_v9_p10,Strategy prompt + extra rule,0,59,300,30,42
+grpo_v9_p10,Strategy prompt + extra rule,50,274,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,100,267,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,150,270,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,200,279,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,250,272,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,300,281,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,350,281,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,400,278,300,0,42
+grpo_v9_p10,Strategy prompt + extra rule,450,278,300,0,42

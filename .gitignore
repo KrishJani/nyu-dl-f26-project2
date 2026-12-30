@@ -1,5 +1,6 @@
 # Dataset: never commit (unzip project2_data.zip into data/ instead)
 *.csv
+!docs/figures/training_curves.csv
 *.zip
 nyu-dl-f26-project-2*
 data/*

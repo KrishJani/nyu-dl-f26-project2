@@ -54,6 +54,11 @@ Adding one more rule to that prompt dropped the best checkpoint to 93.7%. The ha
 that the model found a shortcut that earned reward sooner: skip the working and guess the product. Use of the split went
 from 71% to 0% within 50 steps and never came back.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/training-curves-dark.png">
+  <img alt="Two line charts over 450 GRPO steps. Validation accuracy: the few-shot prompt goes from 79.7% to 93.7%, the strategy prompt from 48.0% to 98.7%, and the strategy prompt with an extra rule from 19.7% to 92.7%. Use of the tens/ones split: the strategy prompt goes from 86% to 98%, the extra rule drops from 71% to 0% by step 50, and the few-shot prompt stays at 0%." src="docs/figures/training-curves-light.png">
+</picture>
+
 **4. GRPO runs out of signal once the model is good.**
 GRPO learns from differences between samples of the same question. In the 98.7% run, 89% of groups had all 8 samples
 score the same, so they taught the model nothing. More training focused on questions it sometimes got wrong

@@ -9,16 +9,13 @@ Open <https://ood.burst.hpc.nyu.edu>, then open a shell on the Burst login node 
 
 ```bash
 cd /scratch/$USER
-git clone https://github.com/KrishJani/nyu-dl-f26-project2.git
-cd nyu-dl-f26-project2
+git clone https://github.com/KrishJani/qwen-grpo-post-training.git
+cd qwen-grpo-post-training
 ```
-
-The repo is private, so `git clone` asks for a username and password. The password is a GitHub
-personal access token (GitHub → Settings → Developer settings → Fine-grained tokens, read access to this repo).
 
 ## 2. Upload and unzip the data (not in git)
 
-Upload `project2_data.zip` with the OOD **Files** app into `/scratch/<netid>/nyu-dl-f26-project2/`, then:
+Upload `project2_data.zip` with the OOD **Files** app into `/scratch/<netid>/qwen-grpo-post-training/`, then:
 
 ```bash
 unzip -o project2_data.zip -d data/ && rm project2_data.zip
@@ -33,7 +30,7 @@ points there. Run it inside an interactive CPU job (~10–15 min):
 
 ```bash
 srun --account=cs_gy_6923-2026fa --partition=n2c48m24 --cpus-per-task=4 --mem=16G --time=01:00:00 --pty /bin/bash
-cd /scratch/$USER/nyu-dl-f26-project2
+cd /scratch/$USER/qwen-grpo-post-training
 bash scripts/env/setup_env.sh
 exit
 ```
@@ -46,7 +43,7 @@ run the same command on the login node instead.
 
 ```bash
 srun --account=cs_gy_6923-2026fa --partition=c12m85-a100-1 --gres=gpu:1 --cpus-per-task=8 --mem=40G --time=00:20:00 --pty /bin/bash
-cd /scratch/$USER/nyu-dl-f26-project2
+cd /scratch/$USER/qwen-grpo-post-training
 bash scripts/env/run_in_env.sh nvidia-smi
 bash scripts/env/run_in_env.sh python src/eval.py --data data/validation.csv --limit 16 --out-dir /tmp/smoke-$USER
 exit

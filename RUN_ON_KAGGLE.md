@@ -48,7 +48,7 @@ The kernel (`scripts/kaggle/runner.py`):
 ## One-time setup
 
 1. **GitHub token.** On GitHub, go to Settings → Developer settings → Fine-grained tokens → *Generate new token*.
-   Give it access to `KrishJani/nyu-dl-f26-project2` only, with **Contents: Read-only**.
+   Give it access to `KrishJani/qwen-grpo-post-training` only, with **Contents: Read-only**.
 2. **Create the notebook.** On kaggle.com, go to *Create → New Notebook*, then *File → Import Notebook* and upload
    `notebooks/kaggle_runner.ipynb` from this repo.
 3. **Attach the competition data.** In the right panel, *Add Input → Competitions → nyu-dl-f26-project-2*. It

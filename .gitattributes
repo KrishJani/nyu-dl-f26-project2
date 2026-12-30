@@ -1,0 +1,3 @@
+# Count the Python and shell code, not notebook output, in GitHub language stats
+*.ipynb linguist-documentation
+starter/** linguist-vendored

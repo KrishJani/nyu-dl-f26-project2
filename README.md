@@ -12,22 +12,24 @@ full post-training pipeline, then uses it to find out *why* reinforcement learni
 
 ## Results
 
-| Method | Validation (300) | Hard questions (100) | Test (180) |
+| Method | Validation (300) | Hard questions (100) | Test (600) |
 |---|---|---|---|
 | Base model | 46.7% | 3% | |
 | Course starter GRPO (150 steps) | 47.0% | 2% | |
-| GRPO, few-shot prompt | 94.0% | 86% | 92.2% |
-| GRPO, strategy prompt | 98.7% | 96% | **98.9%** |
-| SFT on worked solutions, then GRPO | **99.3%** | **98%** | 97.8% |
+| GRPO, few-shot prompt | 94.0% | 86% | 92.7% |
+| GRPO, strategy prompt | 98.7% | 96% | 98.8% |
+| SFT on worked solutions, then GRPO | **99.3%** | **98%** | **99.0%** |
 
 - **Trainable weights:** 946,176 LoRA parameters (kept under a 1M budget)
-- **Compute:** one Tesla T4 with under 3 GB of GPU memory during GRPO, about 70 minutes for the 98.7% run
+- **Compute:** one Tesla T4 with under 3 GiB of GPU memory during GRPO, about 70 minutes for the 98.7% run
 - **Data:** 1,800 training questions; validation was used only to evaluate and pick checkpoints
 
-The top two methods are a statistical tie: they differ by 2 validation questions and 2 test questions.
+The top two methods are a statistical tie: they differ by 2 of 300 validation questions and 1 of 600 test
+questions.
 
 **Competition result:** this project was part of a Kaggle competition in NYU Tandon's graduate Deep Learning course.
-The best public score was **0.994**, ranking in the **top 10 of 60+ teams**. The runs documented here reached 0.989.
+My team finished **8th of 75 teams** on the final private leaderboard with a score of 0.998. The best run in this repo
+scored 0.995 on the same leaderboard.
 
 ## What I learned
 
@@ -42,19 +44,20 @@ far worse before training and clearly better after. Everything else in the two r
 
 | Prompt | Before GRPO | After GRPO | Uses the tens/ones split |
 |---|---|---|---|
-| Few-shot | about 80% | 94.0% | 0% |
+| Few-shot | 79.7% | 94.0% | 0% |
 | Strategy | 48.0% | **98.7%** | 98% |
 
 It fixed 17 questions and broke 3 (exact McNemar p = 0.003). A second seed gave the same 296/300.
 
 **3. RL can unlearn a good strategy.**
-Adding one more rule to that prompt dropped the result to 93.7%. The harder format failed so often early on that the
-model found a shortcut that earned reward sooner: skip the working and guess the product. Use of the split went from
-71% to 0% within 50 steps and never came back.
+Adding one more rule to that prompt dropped the best checkpoint to 93.7%. The harder format failed so often early on
+that the model found a shortcut that earned reward sooner: skip the working and guess the product. Use of the split went
+from 71% to 0% within 50 steps and never came back.
 
 **4. GRPO runs out of signal once the model is good.**
 GRPO learns from differences between samples of the same question. In the 98.7% run, 89% of groups had all 8 samples
-score the same, so they taught the model nothing. Training only on questions it sometimes got wrong didn't help either.
+score the same, so they taught the model nothing. More training focused on questions it sometimes got wrong
+didn't help either.
 
 **5. A little supervised data did most of the work.**
 94 seconds of SFT on 1,800 worked solutions reached 298/300 on its own. The GRPO stage after it stayed at 298/300.
@@ -80,7 +83,7 @@ flowchart LR
   doesn't count as progress.
 - **Error analysis:** a script finds the first wrong step in each wrong answer (bad product, bad addition, and so on).
 - **Reproducible:** fresh-session reruns of three submitted models matched all 600 test predictions byte for byte.
-- **Interruptible:** training checkpoints, resumes and requeues itself, on a cloud notebook GPU or a SLURM cluster.
+- **Interruptible:** training resumes from its last checkpoint, and requeues itself on a SLURM cluster.
 
 **Stack:** PyTorch, Hugging Face TRL, PEFT, Transformers, SLURM, Singularity
 
@@ -118,7 +121,7 @@ hardware, see [cloud GPU](docs/RUN_ON_CLOUD_GPU.md) or [SLURM cluster](docs/RUN_
 
 - The task is narrow: six fixed question types with one- and two-digit numbers. This doesn't show better math in general.
 - Validation was also used to pick checkpoints, so those scores lean slightly optimistic.
-- The test scores cover 180 questions, so one question is worth 0.6 points.
+- Test labels were never available during the project. One test question is worth about 0.17 points.
 - Only the strategy-prompt run was repeated with a second seed.
 
 ## Credits

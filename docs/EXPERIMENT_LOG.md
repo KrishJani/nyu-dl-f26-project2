@@ -411,6 +411,23 @@ Format C result (Tesla T4). It ties format B on validation:
   is 1 question more than format B and grpo_v7_round (0.97777 = 176/180) and 1 fewer than grpo_v6
   (0.98888 = 178/180). 1 public question is 0.00556, so these gaps are within noise.
 
+## Test scores of all six submitted runs
+
+The earlier sections quote public scores only, because private scores were released after the competition ended. The
+public score covers 180 of the 600 test questions and the private score covers the other 420. Kaggle reports scores
+cut to five decimals; each one matches exactly one whole number of correct answers.
+
+| run | public | private | combined |
+|---|---|---|---|
+| grpo_v1 (step 350) | 0.92222 (166/180) | 0.92857 (390/420) | 556/600 = 92.7% |
+| grpo_v2b (step 300) | 0.92222 (166/180) | 0.94523 (397/420) | 563/600 = 93.8% |
+| grpo_v6 (step 450) | 0.98888 (178/180) | 0.98809 (415/420) | 593/600 = 98.8% |
+| grpo_v7_round (step 150) | 0.97777 (176/180) | 0.99047 (416/420) | 592/600 = 98.7% |
+| format B SFT + GRPO (step 300) | 0.97777 (176/180) | 0.99523 (418/420) | 594/600 = 99.0% |
+| format C SFT + GRPO (step 300) | 0.98333 (177/180) | 0.99523 (418/420) | 595/600 = 99.2% |
+
+The last four runs are within 3 of 600 questions of each other, so these scores don't separate them.
+
 ## Credits for ideas
 
 Three ideas come from a friend's public repository, **github.com/NeelGaji/qwen-arith-grpo**. We wrote our own

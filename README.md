@@ -1,5 +1,7 @@
 # Post-training a 0.5B LLM with GRPO and LoRA
 
+[![tests](https://github.com/KrishJani/qwen-grpo-post-training/actions/workflows/tests.yml/badge.svg)](https://github.com/KrishJani/qwen-grpo-post-training/actions/workflows/tests.yml)
+
 **Taking Qwen2.5-0.5B from 47% to 99% on multi-step arithmetic, on one free T4 GPU, by training 0.2% of its weights.**
 
 The model gets one attempt per question: one greedy answer, no calculator, no code, no voting. This project builds the

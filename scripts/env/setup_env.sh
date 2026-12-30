@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time environment setup on NYU HPC Cloud Bursting. Run inside an
-# interactive CPU job from the repo root (see RUN_ON_BURST.md):
+# interactive CPU job from the repo root (see docs/RUN_ON_SLURM.md):
 #   bash scripts/env/setup_env.sh
 # Creates a NEW overlay at $OVERLAY (Python 3.11 via miniforge in /ext3),
 # installs requirements.txt, freezes versions, and pre-downloads the model.

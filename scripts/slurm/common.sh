@@ -40,7 +40,7 @@ eval_and_analyze() {  # NAME DATA MAXTOK [ADAPTER]
 
 check_inputs() {  # code and data must match the official kit byte-for-byte
   for f in train validation test; do
-    [[ -f data/$f.csv ]] || { echo "data/$f.csv missing: unzip project2_data.zip into data/ (RUN_ON_BURST.md)"; exit 1; }
+    [[ -f data/$f.csv ]] || { echo "data/$f.csv missing: unzip project2_data.zip into data/ (docs/RUN_ON_SLURM.md)"; exit 1; }
   done
   (cd starter && sha256sum --quiet -c ../scripts/starter.sha256) && (cd data && sha256sum --quiet -c ../scripts/data.sha256) \
     || { echo "checksum mismatch in starter/ or data/"; exit 1; }

@@ -11,7 +11,7 @@
 #   1. train      src/train_grpo.py: checkpoints every checkpoint.save_steps, resumes on restart; ~10 min
 #                 before the time limit it checkpoints, exits 3 and this script requeues the job
 #   2. val eval   final adapter and best-by-validation snapshot (if different) -> eval.py + analysis
-#   3. test       Kaggle predictions from the SELECT adapter (best|final, default best)
+#   3. test       predictions from the SELECT adapter (best|final, default best)
 #   4. summary    results/SUMMARY.md
 # Every step is requeue-safe: a restarted job skips finished training and redoes the evals.
 #

@@ -1,4 +1,4 @@
-Competition data is **not** in git. Upload `project2_data.zip` (from the course / Kaggle page) and unzip it here:
+The dataset is **not** in git. Get `project2_data.zip` from the course and unzip it here:
 
 ```bash
 unzip -o project2_data.zip -d data/

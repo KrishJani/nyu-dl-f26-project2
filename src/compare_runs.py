@@ -9,7 +9,7 @@ The paired test is the right one here: both runs answer the SAME 300 questions, 
   python src/compare_runs.py A/predictions.csv B/predictions.csv --gold data/validation.csv \
       --names grpo_v1 grpo_v2b [--md out.md]
 
-Accepts predictions.csv (id, answer: Kaggle format) or eval.py's predictions.jsonl (id, prediction).
+Accepts predictions.csv (id, answer) or eval.py's predictions.jsonl (id, prediction).
 Idea of a paired McNemar comparison from github.com/NeelGaji/qwen-arith-grpo (see README); own implementation.
 """
 import argparse

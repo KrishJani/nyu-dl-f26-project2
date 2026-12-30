@@ -56,7 +56,7 @@ def generate_records(model, tok, rows, prompt_version, max_new_tokens=128, batch
                      repetition_penalty=None, device='cuda', progress=True):
     """Greedy-decode every row. Returns one dict per row (see keys below)."""
     import torch
-    assert max_new_tokens <= 128, 'max_new_tokens must be <= 128 (competition rule)'
+    assert max_new_tokens <= 128, 'max_new_tokens must be <= 128 (task rule)'
     stop_ids = set(model.generation_config.eos_token_id if isinstance(model.generation_config.eos_token_id, (list, tuple))
                    else [model.generation_config.eos_token_id]) | {tok.eos_token_id}
     gen_kwargs = dict(max_new_tokens=max_new_tokens, do_sample=False, pad_token_id=tok.pad_token_id, use_cache=True)

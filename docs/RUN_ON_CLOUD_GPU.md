@@ -1,4 +1,4 @@
-# Running on Kaggle (backup when the Burst queue is busy)
+# Running on a cloud GPU (Kaggle notebooks)
 
 ## Option A (preferred): from the terminal with the Kaggle CLI
 

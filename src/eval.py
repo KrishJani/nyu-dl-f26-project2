@@ -1,8 +1,8 @@
 """Deterministic greedy evaluation of the base model or a LoRA adapter.
 
 Generation is shared with prompt_screen.py and train_grpo.py (src/inference.py),
-which mirrors starter/baseline.py predict. Outputs: predictions.csv (Kaggle
-format), predictions.jsonl (full completion, token count, truncation flag,
+which mirrors starter/baseline.py predict. Outputs: predictions.csv (id,
+answer), predictions.jsonl (full completion, token count, truncation flag,
 template, failure type), stats.json (accuracy, GPU, peak memory, time, versions).
 
 Usage:
@@ -85,7 +85,7 @@ def main():
     ap.add_argument('--seed', type=int, default=0, help='greedy decoding does not sample; seed only pins any residual RNG use')
     a = ap.parse_args()
     if a.max_new_tokens > 128:
-        sys.exit('max_new_tokens must be <= 128 (competition rule).')
+        sys.exit('max_new_tokens must be <= 128 (task rule).')
     selected_step = None
     a.overrides = {}
     if a.override_repetition_penalty is not None and not a.from_run:

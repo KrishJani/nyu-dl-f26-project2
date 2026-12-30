@@ -1,4 +1,4 @@
-`kaggle_runner.ipynb`: Kaggle backup runner (see `../RUN_ON_KAGGLE.md`).
+`kaggle_runner.ipynb`: cloud GPU runner (see `../docs/RUN_ON_CLOUD_GPU.md`).
 
 `report_figures.ipynb`: the report's figures and tables (summary table, training curves, tens/ones split usage,
 successes and failures, paired McNemar comparisons, the final model's parameter count and validation accuracy).

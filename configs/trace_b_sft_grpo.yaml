@@ -8,7 +8,7 @@
 # One job: scripts/slurm/23_trace_sft_grpo.sbatch (Kaggle: launch.sh trace_sft_grpo configs/trace_b_sft_grpo.yaml).
 # The run name keeps its original id (it was run on Dec 10 while approval was pending): the Kaggle kernel
 # dl-p2-grpo-pending-approval-trace-sft-grpo and results/pending_approval_trace_sft* are named after it.
-# Submitted to Kaggle: step 300 test predictions ("gen-trace SFT+GRPO step300 val 298/300").
+# Submitted: step 300 test predictions ("gen-trace SFT+GRPO step300 val 298/300").
 note: SFT targets generated with Python for train questions; approved by the professor on Dec 11, 2026
 name: pending_approval_trace_sft_grpo   # GRPO output: results/pending_approval_trace_sft_grpo
 seed: 42

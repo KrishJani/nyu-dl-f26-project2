@@ -1,4 +1,4 @@
-# Running on NYU HPC Cloud Bursting
+# Running on a SLURM cluster (NYU HPC Cloud Bursting)
 
 All settings live in `scripts/env/config.sh` (account `cs_gy_6923-2026fa`, A100 partition `c12m85-a100-1`,
 CPU partition `n2c48m24`). Run the steps in order. Steps 1–4 happen once.

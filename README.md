@@ -1,10 +1,9 @@
 # Post-training a 0.5B LLM with GRPO and LoRA
 
-**Taking Qwen2.5-0.5B from 47% to 99% on multi-step arithmetic, on one free Kaggle T4, by training 0.2% of its weights.**
+**Taking Qwen2.5-0.5B from 47% to 99% on multi-step arithmetic, on one free T4 GPU, by training 0.2% of its weights.**
 
-The model gets one attempt per question: one greedy answer, no calculator, no code, no voting. I built the pipeline
-for a Kaggle competition in NYU Tandon's graduate Deep Learning course, then used it to find out *why* reinforcement
-learning works or stalls on a model this small.
+The model gets one attempt per question: one greedy answer, no calculator, no code, no voting. This project builds the
+full post-training pipeline, then uses it to find out *why* reinforcement learning works or stalls on a model this small.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/results-dark.png">
@@ -13,19 +12,22 @@ learning works or stalls on a model this small.
 
 ## Results
 
-| Method | Validation (300) | Hard questions (100) | Kaggle public score |
+| Method | Validation (300) | Hard questions (100) | Test (180) |
 |---|---|---|---|
 | Base model | 46.7% | 3% | |
 | Course starter GRPO (150 steps) | 47.0% | 2% | |
-| GRPO, few-shot prompt | 94.0% | 86% | 0.922 |
-| GRPO, strategy prompt | 98.7% | 96% | **0.989** |
-| SFT on worked solutions, then GRPO | **99.3%** | **98%** | 0.978 |
+| GRPO, few-shot prompt | 94.0% | 86% | 92.2% |
+| GRPO, strategy prompt | 98.7% | 96% | **98.9%** |
+| SFT on worked solutions, then GRPO | **99.3%** | **98%** | 97.8% |
 
-- **Trainable weights:** 946,176 LoRA parameters (the competition cap was 1M)
+- **Trainable weights:** 946,176 LoRA parameters (kept under a 1M budget)
 - **Compute:** one Tesla T4 with under 3 GB of GPU memory during GRPO, about 70 minutes for the 98.7% run
 - **Data:** 1,800 training questions; validation was used only to evaluate and pick checkpoints
 
-The top two methods are a statistical tie: they differ by 2 validation questions and 2 public test questions.
+The top two methods are a statistical tie: they differ by 2 validation questions and 2 test questions.
+
+**Competition result:** this project was part of a Kaggle competition in NYU Tandon's graduate Deep Learning course.
+The best public score was **0.994**, ranking in the **top 10 of 60+ teams**. The runs documented here reached 0.989.
 
 ## What I learned
 
@@ -78,13 +80,13 @@ flowchart LR
   doesn't count as progress.
 - **Error analysis:** a script finds the first wrong step in each wrong answer (bad product, bad addition, and so on).
 - **Reproducible:** fresh-session reruns of three submitted models matched all 600 test predictions byte for byte.
-- **Interruptible:** training checkpoints, resumes and requeues itself, on Kaggle or a SLURM cluster.
+- **Interruptible:** training checkpoints, resumes and requeues itself, on a cloud notebook GPU or a SLURM cluster.
 
-**Stack:** PyTorch, Hugging Face TRL, PEFT, Transformers, SLURM, Singularity, Kaggle CLI
+**Stack:** PyTorch, Hugging Face TRL, PEFT, Transformers, SLURM, Singularity
 
 ## Run it
 
-You need one CUDA GPU. The competition data isn't redistributed here, so put the CSVs in `data/` first
+You need one CUDA GPU. The dataset isn't redistributed here, so put the CSVs in `data/` first
 (see [data/README.md](data/README.md)).
 
 ```bash
@@ -98,7 +100,7 @@ CONFIG=configs/trace_b_sft_grpo.yaml bash scripts/run_local.sh trace_sft_grpo
 ```
 
 Each command trains, evaluates on validation and writes test predictions to `results/<run>/`. To launch on other
-hardware, see [Kaggle](RUN_ON_KAGGLE.md) or [NYU HPC](RUN_ON_BURST.md).
+hardware, see [cloud GPU](docs/RUN_ON_CLOUD_GPU.md) or [SLURM cluster](docs/RUN_ON_SLURM.md).
 
 ## Repo guide
 
@@ -116,13 +118,13 @@ hardware, see [Kaggle](RUN_ON_KAGGLE.md) or [NYU HPC](RUN_ON_BURST.md).
 
 - The task is narrow: six fixed question types with one- and two-digit numbers. This doesn't show better math in general.
 - Validation was also used to pick checkpoints, so those scores lean slightly optimistic.
-- The public score covers 180 test questions, so one question is worth 0.6 points.
+- The test scores cover 180 questions, so one question is worth 0.6 points.
 - Only the strategy-prompt run was repeated with a second seed.
 
 ## Credits
 
 - **Starter code:** [`starter/`](starter) is the course's code, unmodified.
-- **Ideas:** some came from other teams' public repos, reimplemented here without copying code: the paired tests and
+- **Ideas:** some came from other public repos, reimplemented here without copying code: the paired tests and
   step-level error labels ([NeelGaji](https://github.com/NeelGaji/qwen-arith-grpo)), the single-message strategy
   prompt ([matantsafrir](https://github.com/matantsafrir/dl-project2-grpo)), pass-rate filtering
   ([breeze215](https://github.com/breeze215/qwen-arithmetic-grpo)), and SFT on generated solutions

@@ -1,12 +1,12 @@
 # Experiment log
 
-The full working log for this project: competition rules, every prompt version, every run and its result, the
+The full working log for this project: task rules, every prompt version, every run and its result, the
 reproducibility checks and how to rerun each job. Paths are relative to the repo root. For the short version, see
 the [README](../README.md).
 
-Kaggle: `nyu-dl-f26-project-2`. Model: `Qwen/Qwen2.5-0.5B-Instruct`, LoRA (≤ 1,000,000 trainable params) trained with GRPO.
+Model: `Qwen/Qwen2.5-0.5B-Instruct`, LoRA (≤ 1,000,000 trainable params) trained with GRPO.
 
-## Competition rules we follow (checked in code where possible)
+## Task rules we follow (checked in code where possible)
 
 - Train **only** on `data/train.csv`. `data/validation.csv` is for evaluation / model selection only.
 - No calculators, Python arithmetic or hand-coded arithmetic at inference: the answer comes from one model completion.
@@ -43,7 +43,7 @@ scripts/
   slurm/submit_all.sh   submits the given jobs as a dependency chain
 results/      one folder per run (see below)
 logs/         SLURM stdout, logs/<jobname>_<jobid>.out (not in git)
-notebooks/    kaggle_runner.ipynb (Kaggle backup runner, see RUN_ON_KAGGLE.md); exploration only otherwise
+notebooks/    kaggle_runner.ipynb (cloud GPU runner, see docs/RUN_ON_CLOUD_GPU.md); exploration only otherwise
 ```
 
 ## Versions
@@ -54,12 +54,12 @@ environment is frozen to `results/pip_freeze.txt` by the setup script.
 
 ## Data
 
-Kaggle competition data is not redistributed in this repository. Get `project2_data.zip` from the course and
+The dataset is not redistributed in this repository. Get `project2_data.zip` from the course and
 run `unzip -o project2_data.zip -d data/`. Every job verifies the files against `scripts/data.sha256`.
 
 ## Setup on NYU HPC Cloud Bursting
 
-Step-by-step terminal commands: **[RUN_ON_BURST.md](../RUN_ON_BURST.md)**. In short, after cloning and unzipping the data:
+Step-by-step terminal commands: **[RUN_ON_SLURM.md](RUN_ON_SLURM.md)**. In short, after cloning and unzipping the data:
 
 ```bash
 bash scripts/env/setup_env.sh      # once, inside an interactive CPU job: new overlay + pinned libs + model weights
@@ -70,14 +70,14 @@ Container: `cuda12.6.3-cudnn9.5.1-ubuntu22.04.5.sif` with the overlay `/scratch/
 The overlay is mounted read-only in jobs and never with `--fakeroot`. Jobs run with `HF_HUB_OFFLINE=1`, `--requeue`
 and A100 GPUs (BF16).
 
-## Kaggle Notebooks backup
+## Cloud GPU runs
 
 When the Burst queue is busy, `notebooks/kaggle_runner.ipynb` runs the same experiments (`base_eval`,
 `starter_grpo`, `prompt_screen`, `grpo`) on one Kaggle T4/P100 in FP16. It uses `scripts/run_local.sh`, which runs
 the same job scripts without SLURM or Singularity, so results come out in the same format.
 From the terminal, `bash scripts/kaggle/launch.sh <experiment>` runs it on a Kaggle T4 through the Kaggle CLI (code
 uploaded as a private dataset, private kernel), and `bash scripts/kaggle/fetch.sh <key>` downloads the results.
-Instructions: **[RUN_ON_KAGGLE.md](../RUN_ON_KAGGLE.md)**.
+Instructions: **[RUN_ON_CLOUD_GPU.md](RUN_ON_CLOUD_GPU.md)**.
 
 ## Reproduce the official baseline and our analysis
 
@@ -92,7 +92,7 @@ bash scripts/slurm/submit_all.sh          # 00 -> 01 -> 02 -> 03, each after the
 | `02_train_starter` | `cd starter && python baseline.py train --data ../data/train.csv --steps 150 --rank 8 --lr 2e-5 --seed 42 --output ../results/starter_grpo_s42` (the starter run, unchanged) | `results/starter_grpo_s42/{adapter/,history.json,stats.json}` |
 | `03_eval_starter_adapter` | that adapter on validation at 64 and 128 tokens + analysis; starter predict cross-check; summary | `results/starter_grpo_s42_val_t{64,128}/`, `results/SUMMARY.md` |
 
-Each eval folder contains `predictions.csv` (Kaggle format), `predictions.jsonl` (full completion, token
+Each eval folder contains `predictions.csv` (id, answer), `predictions.jsonl` (full completion, token
 count, `hit_max`), `stats.json` (accuracy, GPU name, peak allocated GiB, seconds, versions, generation config),
 `analysis.md`, `log.txt` and `job.json` (job wall time, node, GPU, exit code).
 
@@ -107,7 +107,7 @@ python src/eval.py --data data/validation.csv --max-new-tokens 128 --prompt-vers
 python src/eval.py --data data/validation.csv --adapter results/starter_grpo_s42/adapter --max-new-tokens 64 --out-dir results/starter_grpo_s42_val_t64
 python src/analyze.py results/base_val_t128/predictions.jsonl --gold data/validation.csv --md results/base_val_t128/analysis.md
 python src/summarize.py
-# Kaggle submission (test set has no labels; upload only predictions.csv):
+# Test predictions (the test set has no labels):
 python src/eval.py --data data/test.csv --adapter <adapter> --max-new-tokens <N> --out-dir results/<run>_test
 ```
 
@@ -135,7 +135,7 @@ line (`67 * 38 = 67 * 30 + 67 * 8 = 2010 + 536 = 2546`; checked, not in any spli
 `p10` is `p9` with one more rule sentence, "Add large numbers in parts: hundreds first, then the rest.", and the
 example's addition written out in parts (`2010 + 536 = 2010 + 500 + 36 = 2510 + 36 = 2546`, every step checked);
 `configs/grpo_v9_p10.yaml` is grpo_v6 with p10 as the only change.
-Result (Kaggle T4): best 281/300 at step 350 (grpo_v6: 296/300), wrong on 19 questions: 17 broken and 2
+Result (Tesla T4): best 281/300 at step 350 (grpo_v6: 296/300), wrong on 19 questions: 17 broken and 2
 fixed against v6 (exact McNemar p = 0.0007). All of the loss is in `NN*NN-NN` (33/50 against 46/50), plus 2
 `NN*N` questions (48/50). The `NN*NN-NN` split rate went from 0.71 at step 0 to 0 at every later check: the
 model stopped splitting and wrote `a * b = c` directly. Step-level errors: v9 has 17 wrong products (15 direct
@@ -171,7 +171,7 @@ unknown fields are rejected. `grpo_v1` uses q/k/v/o LoRA r=7 (946,176 params), 8
   loss and lr. `reward.svg` plots them.
 
 **One SLURM job per experiment.** Job 20 trains, then evaluates on validation (`val_final/`, plus `val_best/` if the
-best-by-validation snapshot isn't the final one), then writes Kaggle test predictions (`test_best/predictions.csv`;
+best-by-validation snapshot isn't the final one), then writes test predictions (`test_best/predictions.csv`;
 `SELECT=final` to use the final adapter), then updates `results/SUMMARY.md`. All of this sits under
 `results/<name>/`, so each experiment waits in the queue only once. If less than 30 min is left after training, the
 job requeues itself; the restarted job skips the finished training and runs the evals.
@@ -183,7 +183,7 @@ repetition penalty from the run and refuses conflicting flags, so train and infe
 
 From Dec 9 new experiments start from `configs/grpo_v2b.yaml` (grpo_v1 with LoRA on the MLP only, gate/up/down
 r=2, 829,440 params) and change one thing each. Validation (best checkpoint): v2b 95.7% (step 300) vs v1 94.0%
-(step 350); v2b reached ~94% by step 50, v1 by step ~150. Public LB: both 0.92222.
+(step 350); v2b reached ~94% by step 50, v1 by step ~150. Public test score: both 0.92222.
 
 ## Partial-credit reward (`reward.partial_credit`, `configs/grpo_v4_pc.yaml`)
 
@@ -203,7 +203,7 @@ Starts from grpo_v6's best-by-validation adapter (`init_adapter: results/grpo_v6
 Everything else is v6 (p9, LoRA q,k,v,o r=7, penalty 1.1). Step 0 of its validation log re-measures v6's best.
 
 Launched automatically because v6 passed the gate (best validation >= 288/300 and `NN*NN-NN` split rate >= 50%;
-`scripts/kaggle/launch_if.sh`). Result (Kaggle T4): step 0 = 296/300 (v6's best, re-measured), best 297/300 at
+`scripts/kaggle/launch_if.sh`). Result (Tesla T4): step 0 = 296/300 (v6's best, re-measured), best 297/300 at
 steps 100 and 150 (selected: 150), 296/300 at step 300. Against v6: 1 question fixed, 0 broken (exact McNemar
 p = 1), so the second round is within noise. The 3 remaining errors are all `NN*NN-NN` with the split used: one
 wrong partial product, two wrong additions.
@@ -230,7 +230,7 @@ Difficulty and template are never used here; the selection uses only the model's
 labels. A question that stays always-correct during training still has zero advantage, so the anchors only
 contribute a gradient once the policy starts failing them.
 
-Result (Kaggle T4): of 1,800 train questions, 116 had 0 < pass rate < 1 (71 of them `NN*NN-NN`, 24 `NN*N`),
+Result (Tesla T4): of 1,800 train questions, 116 had 0 < pass rate < 1 (71 of them `NN*NN-NN`, 24 `NN*N`),
 11 were always wrong and 1,673 always right; with 167 anchors, 283 questions were kept
 (NN+NN 34, NN-NN 34, NN*N 51, NN+N*N 35, (NN-NN)*N 36, NN*NN-NN 93). Validation stayed at 296/300 at every
 check (steps 0-200), wrong on the same 4 questions as grpo_v6; 17 of 300 completions changed wording. Even on
@@ -278,7 +278,7 @@ With p0 the model answers directly (about 6 tokens), so the token budget makes n
 ## Reproducibility of the submitted predictions
 
 Greedy decoding in fp16 with padded batches can flip rare near-ties, so we re-ran the test predictions of the two
-models we submitted in **fresh Kaggle sessions** (job 30: `DATA=data/test.csv OUT=test_best_repro
+models we submitted in **fresh cloud sessions** (job 30: `DATA=data/test.csv OUT=test_best_repro
 launch.sh eval_run <run> ""`), with the same script and settings as the submissions:
 `src/eval.py --from-run results/<run> --select best --data data/test.csv`, batch size **8**, **float16**,
 **Tesla T4**, max 128 new tokens, penalty 1.1, prompt p9.
@@ -359,7 +359,7 @@ Format B: `configs/trace_b_sft_grpo.yaml`; one job, `scripts/slurm/23_trace_sft_
    snapshot is saved every 50 steps. The repetition penalty is 1.1 in training and evaluation, as in grpo_v6. Test
    predictions are written for the best checkpoint.
 
-Result (Kaggle T4):
+Result (Tesla T4):
 - **SFT only:** 298/300 on validation. Easy 100%, medium 100%, hard 98%; every template is at 100% except
   `NN*NN-NN`, which is at 48/50. 225 steps (94 s); the loss fell from 0.35 to 0.001. On the `NN*NN-NN` rows
   where neither factor is a multiple of 10, it splits 41 of 42 products.
@@ -380,8 +380,8 @@ Result (Kaggle T4):
     same `57 * 70` error).
 - **Test predictions:** written for step 300 (batch 8, float16, T4). They differ from v6's and from v7's
   submitted CSVs on 8 of 600 rows each. **Submitted on Dec 11** ("gen-trace SFT+GRPO step300 val 298/300"):
-  public LB **0.97777** (176/180), the same as grpo_v7_round (grpo_v6: 0.98888 = 178/180, 2 questions more; the public
-  LB is 180 questions, 30% of the 600 test questions, so 1 question = 0.00556).
+  public test score **0.97777** (176/180), the same as grpo_v7_round (grpo_v6: 0.98888 = 178/180, 2 questions more; the public
+  test score covers 180 questions, 30% of the 600 test questions, so 1 question = 0.00556).
 
 **Format C** (`configs/trace_c_sft_grpo.yaml`): format B, and every tens product with a two-digit second factor is
 also written via x10 (T = the tens digit): `a * T0 = a * T * 10`, `a * T = x`, `x * 10 = y`, then the ones
@@ -391,7 +391,7 @@ factor also goes via x10 (`33 * 50 = 33 * 5 * 10` / `33 * 5 = 165` / `165 * 10 =
 every SFT and GRPO setting, is the same as format B. All 1,800 traces match their train labels (asserted); all 300
 `NN*NN-NN` traces use x10 and 274 also split; the longest trace is 92 tokens (format B: 62).
 
-Format C result (Kaggle T4). It ties format B on validation:
+Format C result (Tesla T4). It ties format B on validation:
 - **SFT only:** 295/300. Easy 100%, medium 100%, hard 95%; every template is at 100% except `NN*NN-NN`, which is
   at 45/50. Against format B's SFT only: 1 fixed, 4 broken (exact McNemar p = 0.38).
   - Two of the new errors come from the format itself. For a tens-only second factor (`59 * 80`, `47 * 70`), the
@@ -407,7 +407,7 @@ Format C result (Kaggle T4). It ties format B on validation:
   - The x10 lines didn't fix the `78 * 97` question: both formats get `78 * 9` wrong.
   - 92% of groups had zero reward variance; mean gradient norm 0.015.
 - **Test predictions (step 300):** they differ from the submitted format B file on 6 of 600 rows. Submitted on
-  Dec 11 at the user's request ("gen-trace C SFT+GRPO step300 val 298/300"): public LB **0.98333** = 177/180. That
+  Dec 11 ("gen-trace C SFT+GRPO step300 val 298/300"): public test score **0.98333** = 177/180. That
   is 1 question more than format B and grpo_v7_round (0.97777 = 176/180) and 1 fewer than grpo_v6
   (0.98888 = 178/180). 1 public question is 0.00556, so these gaps are within noise.
 

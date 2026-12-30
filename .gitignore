@@ -1,4 +1,4 @@
-# Kaggle competition data: never commit (unzip project2_data.zip into data/ instead)
+# Dataset: never commit (unzip project2_data.zip into data/ instead)
 *.csv
 *.zip
 nyu-dl-f26-project-2*
@@ -18,7 +18,7 @@ logs/
 *.sif
 
 # results/: whitelist. Only predictions.csv, stats.json and SUMMARY.md are committed.
-# predictions.jsonl / analysis.md contain validation expressions + gold answers (competition data).
+# predictions.jsonl / analysis.md contain validation expressions + gold answers (dataset content).
 results/**
 !results/**/
 !results/.gitkeep

@@ -87,7 +87,7 @@ def main():
     ap.add_argument('--top-p', dest='top_p', type=float, default=None)
     ap.add_argument('--top-k', dest='top_k', type=int, default=None)
     ap.add_argument('--repetition-penalty', type=float, default=None, help='default: the run\'s grpo.repetition_penalty')
-    ap.add_argument('--max-new-tokens', type=int, default=None, help='default 128 (competition limit)')
+    ap.add_argument('--max-new-tokens', type=int, default=None, help='default 128 (task limit)')
     ap.add_argument('--batch', type=int, default=8, help='questions per generate() call (x K sequences)')
     ap.add_argument('--data', type=Path, default=DATA / 'train.csv')
     ap.add_argument('--out-dir', type=Path, default=None)
